@@ -3,7 +3,9 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Companion.Launcher.Core;
+#if WINDOWS
 using Microsoft.Win32;
+#endif
 
 /// <summary>
 /// The Archipelago page's tools: find Archipelago, install the game's world (bof.apworld) into it, write the player YAML
@@ -70,6 +72,7 @@ public static class ArchipelagoTools
     private static List<string> RegistryInstallLocations()
     {
         var found = new List<string>();
+#if WINDOWS
         foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
             foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
@@ -88,6 +91,7 @@ public static class ArchipelagoTools
                 }
                 catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
             }
+#endif
         return found;
     }
 

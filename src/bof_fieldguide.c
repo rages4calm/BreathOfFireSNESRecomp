@@ -1012,6 +1012,7 @@ void BofFieldGuideOnMachineReady(void)
     it.indent = 1;
     it.help = "After defeat: an enemy's HP, rewards and drops show once you have beaten it. Always: as soon as you meet it.";
     snes_settings_menu_add(&it);
+#ifndef __ANDROID__    /* an Android app has the one screen */
     memset(&it, 0, sizeof it);
     it.kind = kSnesSetting_Choice;
     it.label = "MAP WINDOW";
@@ -1022,4 +1023,5 @@ void BofFieldGuideOnMachineReady(void)
     it.indent = 1;
     it.help = "On: the Field Guide map also in a window of its own, beside the game, updated as you walk. Tab in it changes page.";
     snes_settings_menu_add(&it);
+#endif
 }

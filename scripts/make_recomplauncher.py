@@ -37,7 +37,9 @@ def main(default_ini, out):
             "dumps": [{"name": "USA", "size": 1572864, "crc32": "c788b696"}],
         }],
         "start": {
-            "program": ["BreathOfFireSNESRecomp.exe"],
+            # One file for every system: RecompLauncher runs the first program made for the player's own. On Linux that is
+            # the AppImage (it unpacks it and starts AppRun), or the game itself from the zip.
+            "program": ["BreathOfFireSNESRecomp.exe", "BreathOfFire-Linux-x64.AppImage", "BreathOfFireSNESRecomp"],
             # Settings, option files and saves go to RecompLauncher's data folder, the one place its rules let a
             # game write and the one an update never replaces (--data-dir moves every writable file there).
             "args": ["--no-launcher", "--data-dir", "{data}", "--rom", "{input:game}"],

@@ -349,7 +349,7 @@ public static class NativeConfig
         (new("ap.slot", "Archipelago", "Slot name", OptionKind.Text, OptionValue.From(""),
             "Your name in the room, exactly as in your player YAML (capital letters count; at most 16 characters)."), "Slot"),
         (new("ap.password", "Archipelago", "Password", OptionKind.Text, OptionValue.From(""),
-            "Only when the room has one. It is stored encrypted for your Windows account and never shown again; clear the row to remove it."), "PasswordProtected"),
+            "Only when the room has one. It is stored " + (OperatingSystem.IsWindows() ? "encrypted for your Windows account" : HostPlatform.Mobile ? "in this app's private storage" : "in archipelago.ini, readable only by your account") + " and never shown again; clear the row to remove it."), "PasswordProtected"),
         (new("ap.deathlink", "Archipelago", "DeathLink", OptionKind.Choice, OptionValue.From("off"),
             "On: when your party falls in battle, everyone in the room with DeathLink falls too, and when one of them falls, your party falls in battle: at once if you are fighting, else in your next battle (back to the last dragon shrine, as any defeat). Your player YAML gets the same choice, and the room's choice wins when the game connects. Also in the in-game settings menu.",
             Choices: new[] { new ChoiceItem("off", "Off"), new ChoiceItem("on", "On") }), "DeathLink"),
@@ -443,7 +443,7 @@ public static class NativeConfig
 
     private static IEnumerable<OptionDefinition> KeyOptions => LoadSlots.Concat(SaveSlots).Concat(PadKeyOptions).Concat(RotateKeyOptions);
 
-    public static IEnumerable<OptionDefinition> Options => Fields.Select(field => field.Option).Append(Language).Append(OriginalMusic).Append(TextSpeed).Append(Run).Append(BattleSides).Concat(Assists.Select(a => a.Option)).Append(GbaRom).Append(BattleUi).Append(Portraits).Append(GbaColors).Concat(Rando.Select(r => r.Option)).Concat(Ap.Select(a => a.Option)).Concat(KeyOptions);
+    public static IEnumerable<OptionDefinition> Options => Fields.Select(f => f.Option).Append(Language).Append(OriginalMusic).Append(TextSpeed).Append(Run).Append(BattleSides).Concat(Assists.Select(a => a.Option)).Append(GbaRom).Append(BattleUi).Append(Portraits).Append(GbaColors).Concat(Rando.Select(r => r.Option)).Concat(Ap.Select(a => a.Option)).Concat(KeyOptions);
 
     public static (Dictionary<string, JsonElement> Values, string Revision) Read(string gameFolder)
     {
@@ -729,6 +729,7 @@ public static class Voices
     {
         var list = new List<ChoiceItem> { new("default", "Default") };
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+#if WINDOWS
         foreach (var path in Keys)
         {
             try
@@ -744,6 +745,7 @@ public static class Voices
             }
             catch (Exception) { /* no registry access: this key's voices are left out */ }
         }
+#endif
         return list.ToArray();
     }
 

@@ -2,3 +2,5 @@ bin/
 obj/
 .vs/
 *.user
+/android/native/
+/android/package/

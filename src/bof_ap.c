@@ -155,7 +155,16 @@ static void unprotect(const char *b64, char *out, size_t cap)
     }
     free(raw);
 #else
-    (void)b64; (void)cap;
+    /* No DPAPI: the launcher writes base64 of the UTF-8 text (launcher/Dpapi.cs), so it is not readable at a glance;
+     * what protects it is the app's private storage on Android and the file's 0600 mode on Linux. */
+    static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    unsigned v = 0, bits = 0;
+    size_t n = 0;
+    for (const char *p; *b64 && (p = strchr(k, *b64)) != NULL; b64++) {
+        v = v << 6 | (unsigned)(p - k);
+        if ((bits += 6) >= 8) { bits -= 8; if (n + 1 < cap) out[n++] = (char)(v >> bits & 0xFF); }
+    }
+    out[n] = 0;
 #endif
 }
 

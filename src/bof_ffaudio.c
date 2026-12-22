@@ -470,7 +470,11 @@ void BofFfAudioOnMachineReady(void)
     it.count = kSpeedCount;
     it.get = speed_get;
     it.set = speed_set;
+#ifdef __ANDROID__
+    it.help = "How fast the fast-forward button runs the game. MAX: as fast as your phone can. The others are upper limits.";
+#else
     it.help = "How fast holding Turbo (Tab) runs the game. MAX: as fast as your computer can. The others are upper limits.";
+#endif
     snes_settings_menu_add(&it);
 
     memset(&it, 0, sizeof it);

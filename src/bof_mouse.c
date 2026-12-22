@@ -120,7 +120,12 @@ enum { kScreenCount = (int)(sizeof kScreens / sizeof kScreens[0]) };
 
 /* ---------------------------------------------------------------- state */
 
-static int s_on, s_pointer_pref;          /* pref: 0 auto-hide, 1 shown, 2 hidden */
+#ifdef __ANDROID__
+static int s_on = 1;                    /* a tap on the picture is a click; the touch panel's own switch decides (TouchOverlay.java) */
+#else
+static int s_on;
+#endif
+static int s_pointer_pref;          /* pref: 0 auto-hide, 1 shown, 2 hidden */
 static int s_armed, s_log;
 static int s_px = -1, s_py = -1;          /* pointer in the 256x224 picture; -1 = off the picture */
 static int s_moved;                       /* pointer moved since the last frame */
@@ -464,6 +469,7 @@ void BofMouseOnMachineReady(void)
     e = getenv("BOF_MOUSE_SCRIPT");
     if (e && *e) { load_script(e); s_on = 1; }
 
+#ifndef __ANDROID__
     SnesSettingItem it;
     memset(&it, 0, sizeof it);
     it.kind = kSnesSetting_Choice;
@@ -487,4 +493,8 @@ void BofMouseOnMachineReady(void)
     it.help = "Auto-hide: shown over the picture while you move the mouse, hidden after 3 seconds. Shown: always over the "
               "picture. Hidden: never (the game's own cursor shows where you are).";
     snes_settings_menu_add(&it);
+#else
+    (void)on_get; (void)on_set; (void)ptr_get; (void)ptr_set; (void)off_dimmed;
+    (void)kOnOffText; (void)kPointerText;
+#endif
 }

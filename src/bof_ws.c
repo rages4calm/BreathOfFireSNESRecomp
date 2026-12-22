@@ -28,6 +28,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <bcrypt.h>
+#else
+#include <mbedtls/sha1.h>
+#include <sys/select.h>
 #endif
 
 enum {
@@ -80,7 +83,14 @@ static uint64_t now_ms(void) { return GetTickCount64(); }
 
 static int random_bytes(unsigned char *out, size_t n)
 {
+#ifdef _WIN32
     return BCryptGenRandom(NULL, out, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+#else
+    FILE *f = fopen("/dev/urandom", "rb");
+    const int ok = f && fread(out, 1, n, f) == n;
+    if (f) fclose(f);
+    return ok;
+#endif
 }
 
 static void base64(const unsigned char *in, size_t n, char *out)
@@ -99,6 +109,9 @@ static void base64(const unsigned char *in, size_t n, char *out)
 
 static int sha1(const void *data, size_t n, unsigned char out[20])
 {
+#ifndef _WIN32
+    return mbedtls_sha1((const unsigned char *)data, n, out) == 0;
+#else
     BCRYPT_ALG_HANDLE alg = NULL;
     if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA1_ALGORITHM, NULL, 0) != 0) return 0;
     BCRYPT_HASH_HANDLE h = NULL;
@@ -108,6 +121,7 @@ static int sha1(const void *data, size_t n, unsigned char out[20])
     if (h) BCryptDestroyHash(h);
     BCryptCloseAlgorithmProvider(alg, 0);
     return ok;
+#endif
 }
 
 static int wait_socket(BofWs *ws, int for_write, int ms)
@@ -117,7 +131,7 @@ static int wait_socket(BofWs *ws, int for_write, int ms)
     FD_ZERO(&set);
     FD_SET(ws->sock, &set);
     struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
-    return select(0, for_write ? NULL : &set, for_write ? &set : NULL, NULL, &tv) >= 0;
+    return select((int)ws->sock + 1, for_write ? NULL : &set, for_write ? &set : NULL, NULL, &tv) >= 0;
 }
 
 static int send_all(BofWs *ws, const unsigned char *p, size_t n)

@@ -544,7 +544,7 @@ void BofTimerOnMachineReady(void)
     BofStatsListen(on_event);
 
     static const char *const help[] = {
-        "Speedrun timer. Real time is the wall clock; game time counts the game's frames (60.0988 a second, lag included, Esc menu excluded). Times and splits are kept in the speedrun folder. It shows on screen in the corner chosen below, and here.",
+        "Speedrun timer. Real time is the wall clock; game time counts the game's frames (60.0988 a second, lag included, this menu excluded). Times and splits are kept in the speedrun folder. It shows on screen in the corner chosen below, and here.",
         "When the timer starts: on New Game, or when a save is loaded.",
         "All bosses: a split for each boss, in any order, ending on the last Goddess phase. splits.json: your own list in the speedrun folder (see splits.example.json).",
         "Where the timer shows over the game: a corner, or off (it still times, and shows here).",

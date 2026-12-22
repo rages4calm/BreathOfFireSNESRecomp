@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Linux launcher (scripts/package_linux.sh). It also builds and runs on Windows, for testing. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Breath of Fire Companion</AssemblyName>
+    <RootNamespace>BreathOfFire.Companion</RootNamespace>
+    <Version>$([System.IO.File]::ReadAllText($(MSBuildProjectDirectory)/../../VERSION).Trim())</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- SteamOS and small distributions ship without ICU, which .NET otherwise refuses to start without. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Music" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Languages" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.17.1]" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
+  </ItemGroup>
+</Project>

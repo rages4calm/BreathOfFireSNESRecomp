@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Android app: the Companion (Avalonia) in front, the game's SDL activity in a process of its own.
+       scripts/package_android.sh prepares native/ (the built game) and package/ (its data files) and builds the APK. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>BreathOfFire.Companion.Android</AssemblyName>
+    <RootNamespace>BreathOfFire.Companion</RootNamespace>
+    <ApplicationId>org.breathoffire.companion</ApplicationId>
+    <ApplicationTitle>Breath of Fire</ApplicationTitle>
+    <Version>$([System.IO.File]::ReadAllText($(MSBuildProjectDirectory)/../../VERSION).Trim())</Version>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- 0.3.14 -> 314: rises with every release, as Android and RecompLauncher require. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($(Version.Split('.')[0]), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($(Version.Split('.')[1]), 100)), $(Version.Split('.')[2])))))</ApplicationVersion>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)'==''">android-arm64</RuntimeIdentifier>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableDefaultAndroidAssetItems>false</EnableDefaultAndroidAssetItems>
+    <Abi Condition="'$(RuntimeIdentifier)'=='android-arm64'">arm64-v8a</Abi>
+    <Abi Condition="'$(RuntimeIdentifier)'=='android-x64'">x86_64</Abi>
+    <KitAndroidVersion Condition="'$(KitAndroidVersion)'==''">0.17.1</KitAndroidVersion>
+    <SdlJava Condition="'$(SdlJava)'==''">$(MSBuildProjectDirectory)/../../build-android-arm64/_deps/sdl3-src/android-project/app/src/main/java</SdlJava>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Music" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Languages" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Android" Version="[$(KitAndroidVersion)]" />
+    <PackageReference Include="Avalonia.Android" Version="12.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <AndroidJavaSource Remove="**/*.java" />
+    <AndroidJavaSource Include="java/*.java" Bind="false" />
+    <AndroidJavaSource Include="$(SdlJava)/org/libsdl/app/*.java" Bind="false" />
+    <AndroidNativeLibrary Remove="native/**/*.so" />
+    <AndroidNativeLibrary Include="native/$(Abi)/libmain.so" Abi="$(Abi)" />
+    <AndroidAsset Include="package/**/*" Link="game/%(RecursiveDir)%(Filename)%(Extension)" LogicalName="game/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

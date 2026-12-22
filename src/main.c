@@ -60,6 +60,7 @@
 #include "bof_fieldguide.h"
 #include "bof_palpack.h"
 #include "bof_progress.h"
+#include "bof_touch.h"
 #include "achievements/snes_ra.h"
 #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
 
@@ -111,6 +112,7 @@ static void BofOnMachineReady(void)
     BofHudOnMachineReady();         /* after the modules whose HUD elements it registers */
     BofFieldGuideOnMachineReady();   /* after the stats: it listens to their events */
     BofPalPackOnMachineReady();
+    BofTouchOnMachineReady();
 }
 
 /* Real frames only (run-ahead's speculative frames run inside RtlRunFrame): stats observer, then the timer. */
@@ -149,6 +151,7 @@ static void BofAfterRunFrame(const SnesDesktopHostFrameStats *stats)
     BofFfAudioAfterFrame();
     BofFieldGuideAfterFrame();
     BofPalPackAfterFrame();
+    BofTouchAfterFrame();
 }
 
 /* At a real frame boundary, before the frame runs: the bag sort writes WRAM here (src/bof_gamedata.c). */
@@ -265,7 +268,9 @@ static const SnesDesktopHostGame kGameHost = {
     .smoothing_supported = 1,
     /* The host's SHADER row (assets/shaders/*.glslp, *.slangp). BoF's own compare page listed the presets
      * until it was retired for the rows above; without this flag the Esc menu had no shader choice at all. */
+#ifndef __ANDROID__    /* the shader stage is desktop OpenGL */
     .shader_supported    = 1,
+#endif
     .display_aspect_supported = 1,
     /* The Esc menu's Jukebox page plays songs on a private sound chip while the game stays frozen. */
     .settings_menu_audio = BofJukeboxMenuAudio,
