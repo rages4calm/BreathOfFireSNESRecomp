@@ -35,6 +35,10 @@ original never had. Settings live in the Breath of Fire Companion Launcher
 
 Windows 10/11, 64-bit. Questions people ask a lot are answered in the [FAQ](#faq).
 
+**Linux and Steam Deck:** download the `.AppImage` or the `linux-x64.zip`. **Android:** download the `android-arm64.apk`.
+Both come from the same [Releases](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases/latest) page; the steps are in
+[docs/LINUX_ANDROID.md](docs/LINUX_ANDROID.md).
+
 ## Controls and the in-game menu
 
 > **Press Esc in game** (or **Select+L** on a controller) for the **in-game settings menu**. Nearly everything
