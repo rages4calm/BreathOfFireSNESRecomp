@@ -20,6 +20,7 @@ STRIP="$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip* | head -1)"
 VERSION="$(tr -d ' \r\n' < VERSION)"; APP=launcher/android; NAME="breathoffire-$VERSION-android-$ARCH"
 
 grep -q '^SNESRECOMP_BUILD_PROFILE:STRING=release' "$BUILD/CMakeCache.txt" || { echo "$BUILD is a quick test build (-O1): configure it with -DSNESRECOMP_BUILD_PROFILE=release" >&2; exit 1; }
+grep -aqF "$VERSION" "$BUILD/libmain.so" || { echo "$BUILD/libmain.so is not version $VERSION: build it first (cmake -S . -B $BUILD && cmake --build $BUILD)" >&2; exit 1; }
 mkdir -p "$APP/native/$ABI" dist
 "$STRIP" --strip-unneeded -o "$APP/native/$ABI/libmain.so" "$BUILD/libmain.so"
 rm -rf "$APP/package"; mkdir -p "$APP/package"
