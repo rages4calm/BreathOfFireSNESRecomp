@@ -292,9 +292,10 @@ Italian can be applied from your own patch ([docs/LANGUAGES.md](docs/LANGUAGES.m
 **Does it change the story or the game's difficulty?** Not unless you turn something on. With every switch
 off it plays exactly like the original, bugs included (the [bug fixes](docs/BUGFIXES.md) are a switch too).
 
-**Linux, Mac, Steam Deck, Android?** For now only the Windows 64-bit build is made and tested. **Android and
-Linux builds are planned** once a full playthrough has shaken out the remaining bugs, so every fix doesn't
-have to ship three times. Until then, Proton/Wine on Linux or Steam Deck is untested: reports are welcome.
+**Linux, Steam Deck, Android, Mac?** There are Linux (64-bit PC) and Android (64-bit ARM, Android 8 or newer)
+builds, both with the Companion launcher and the same features as Windows apart from what a phone has no use for;
+see [docs/LINUX_ANDROID.md](docs/LINUX_ANDROID.md). They are new and have been tested far less than the Windows
+build, so [reports](https://github.com/rages4calm/BreathOfFireSNESRecomp/issues) are welcome. No Mac build.
 
 **Was AI used?** Yes. The code, tools and docs were written with Claude. The game's graphics, music and text
 are Capcom's originals, read from your own ROM.
@@ -372,7 +373,7 @@ than mis-executing ten frames in.
 | `src/gen/` | Generated C. Never committed — regenerate locally |
 | `snesrecomp/` | Framework submodule (owns `lib/recomp-net`, `lib/retcomm-rbengine`) |
 | `tools/` | `regen.sh` — the ROM → C pipeline; `widescreen/`, `playtest/`, `route/` — headless test tools |
-| `scripts/` | `package_release.sh` — player-facing zip |
+| `scripts/` | `package_release.sh` — player-facing Windows zip; `package_linux.sh` — Linux zip and AppImage; `package_android.sh` — APK |
 | `framework_pins.txt` | Exact framework commits this project was scaffolded against |
 
 ## Multiplayer
@@ -386,7 +387,7 @@ This project stands on other people's work. Thank you to all of them.
 **Framework and tools**
 - [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) by mstan and contributors, the static
   recompilation framework this port is built on (this project uses [a fork](https://github.com/rages4calm/snesrecomp)).
-- [SDL](https://github.com/libsdl-org/SDL) (window, input, audio) and [curl](https://curl.se/) (Archipelago connection).
+- [SDL](https://github.com/libsdl-org/SDL) (window, input, audio) and [curl](https://curl.se/) (Archipelago connection); on Linux and Android also [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) and [zlib](https://zlib.net/).
 - The **Breath of Fire Companion** launcher is built on [companion-launcher](https://github.com/rages4calm/companion-launcher).
 
 **Fan work used or reimplemented**
