@@ -203,6 +203,17 @@ if(WIN32 AND TARGET SDL3::SDL3-static AND NOT TARGET SDL3::SDL3-shared)
         ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/sdl3_dll)
     add_dependencies(BreathOfFireSNESRecomp bof_sdl3_dll)
 endif()
+# The same for Linux, where the Companion looks for libSDL3.so.0 in the game folder.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET SDL3::SDL3-static AND NOT TARGET SDL3::SDL3-shared)
+    add_library(bof_sdl3_so SHARED ${CMAKE_SOURCE_DIR}/cmake/sdl3_dll.c)
+    set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_options(bof_sdl3_so PRIVATE -Wl,--whole-archive $<TARGET_FILE:SDL3::SDL3-static> -Wl,--no-whole-archive -s)
+    target_link_libraries(bof_sdl3_so PRIVATE SDL3::SDL3-static)
+    set_target_properties(bof_sdl3_so PROPERTIES OUTPUT_NAME SDL3 SUFFIX .so.0 NO_SONAME ON
+        LIBRARY_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:BreathOfFireSNESRecomp>)
+    target_link_options(bof_sdl3_so PRIVATE -Wl,-soname,libSDL3.so.0)
+    add_dependencies(BreathOfFireSNESRecomp bof_sdl3_so)
+endif()
 
 # Archipelago client (src/bof_ap.c, src/bof_ap_net.c, src/bof_ws.c): libcurl + yyjson, fetched pinned
 # (cmake/archipelago.cmake), and zlib for permessage-deflate (the toolchain's, which the engine already links).

@@ -1,0 +1,30 @@
+# Builds the Linux game on another system with clang + lld against a Debian 11 sysroot (glibc 2.31), so it runs on
+# any distribution from 2020 on. LINUX_SYSROOT names the sysroot folder: usr/include, usr/lib/x86_64-linux-gnu,
+# usr/lib/gcc/x86_64-linux-gnu/10, lib/x86_64-linux-gnu and lib64 of a Debian 11 with SDL's build packages.
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+file(TO_CMAKE_PATH "$ENV{LINUX_SYSROOT}" CMAKE_SYSROOT)
+if(NOT EXISTS "${CMAKE_SYSROOT}/usr/include/stdio.h")
+    message(FATAL_ERROR "Set LINUX_SYSROOT to a Debian 11 sysroot")
+endif()
+set(CMAKE_C_COMPILER clang)
+set(CMAKE_CXX_COMPILER clang++)
+set(CMAKE_ASM_COMPILER clang)
+foreach(_lang C CXX ASM)
+    set(CMAKE_${_lang}_COMPILER_TARGET x86_64-linux-gnu)
+    set(CMAKE_${_lang}_FLAGS_INIT "--gcc-toolchain=${CMAKE_SYSROOT}/usr")
+endforeach()
+set(CMAKE_AR llvm-ar)
+set(CMAKE_RANLIB llvm-ranlib)
+# The C++ runtime goes into the program: distributions differ in which one they have.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld -static-libgcc -static-libstdc++")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld -static-libgcc -static-libstdc++")
+set(CMAKE_LIBRARY_ARCHITECTURE x86_64-linux-gnu)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "${CMAKE_SYSROOT}")
+set(ENV{PKG_CONFIG_LIBDIR} "${CMAKE_SYSROOT}/usr/lib/x86_64-linux-gnu/pkgconfig;${CMAKE_SYSROOT}/usr/share/pkgconfig")
+# pkgconf on Windows otherwise guesses each package's prefix from where its .pc file lies, wrong for Debian's layout.
+set(ENV{PKG_CONFIG_DONT_DEFINE_PREFIX} 1)

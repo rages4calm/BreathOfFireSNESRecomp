@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Breath of Fire
+Comment=Native port of the Super NES game; needs your own ROM
+Exec=AppRun
+Icon=breath-of-fire
+Categories=Game;RolePlaying;
+Terminal=false
