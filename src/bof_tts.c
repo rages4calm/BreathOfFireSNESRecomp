@@ -557,6 +557,7 @@ void BofTtsOnMachineReady(void)
     if (s_on || s_captions) arm(1);
 
     SnesSettingItem it;
+#ifdef _WIN32   /* the voices are Windows' own */
     memset(&it, 0, sizeof it);
     it.kind = kSnesSetting_Choice;
     it.label = "READ DIALOGUE ALOUD";
@@ -564,11 +565,7 @@ void BofTtsOnMachineReady(void)
     it.count = 2;
     it.get = on_get;
     it.set = on_set;
-#ifdef _WIN32
     it.help = "Reads each page of dialogue aloud with a Windows voice when the page is complete. Applies at once.";
-#else
-    it.help = "Windows only for now.";
-#endif
     snes_settings_menu_add(&it);
     memset(&it, 0, sizeof it);
     it.kind = kSnesSetting_Choice;
@@ -593,6 +590,9 @@ void BofTtsOnMachineReady(void)
     it.help = "The Windows voices installed on this computer, including those added in Windows Settings > Speech. "
               "Default: the one chosen in Windows' speech settings, or a voice of the translation's language.";
     snes_settings_menu_add(&it);
+#else
+    (void)on_get; (void)on_set; (void)rate_get; (void)rate_set; (void)voice_get; (void)voice_set; (void)off_dimmed; (void)kRateText;
+#endif
     memset(&it, 0, sizeof it);
     it.kind = kSnesSetting_Choice;
     it.label = "DIALOGUE CAPTIONS";

@@ -34,9 +34,25 @@ endif()
 # Must precede the include: runner.cmake reads it to add the loader sources.
 set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
     "Mod package loader + trusted plugins (required for every title)" FORCE)
+# The engine's own default is "quick" (-O1, for test builds). Anyone who builds this game wants the fast one;
+# -DSNESRECOMP_BUILD_PROFILE=quick still gives the shorter compile.
+set(SNESRECOMP_BUILD_PROFILE release CACHE STRING "quick: shorter compile; release: optimized player build")
+if(NOT WIN32)
+    include(cmake/portable_deps.cmake)
+    set(CMAKE_DISABLE_FIND_PACKAGE_CURL ON)
+endif()
 include(${SNESRECOMP_ROOT}/runner/runner.cmake)
 
-add_executable(BreathOfFireSNESRecomp
+if(ANDROID)
+    # SDLActivity loads the game as libmain.so.
+    add_library(BreathOfFireSNESRecomp SHARED)
+    set_target_properties(BreathOfFireSNESRecomp PROPERTIES OUTPUT_NAME main)
+    # 16 KB memory pages (Android 15 and newer devices).
+    target_link_options(BreathOfFireSNESRecomp PRIVATE -Wl,-z,max-page-size=16384)
+else()
+    add_executable(BreathOfFireSNESRecomp)
+endif()
+target_sources(BreathOfFireSNESRecomp PRIVATE
     ${SNESRECOMP_RUNNER_SOURCES}
     src/main.c
     src/host_contract.c
@@ -79,6 +95,7 @@ add_executable(BreathOfFireSNESRecomp
     src/bof_fieldguide.c
     src/bof_fieldguide_ui.c
     src/bof_palpack.c
+    src/bof_touch.c
 )
 
 # Exe icon (Explorer, taskbar and the SDL window): original art, see
@@ -155,6 +172,11 @@ target_include_directories(BreathOfFireSNESRecomp PRIVATE
     ${CMAKE_SOURCE_DIR}/recomp
 )
 target_link_libraries(BreathOfFireSNESRecomp PRIVATE ${SNESRECOMP_RUNNER_LIBRARIES})
+if(NOT WIN32)
+    # A few Windows C runtime names in src/bof_*.c (src/bof_port.h).
+    file(GLOB _bof_sources CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/bof_*.c)
+    set_source_files_properties(${_bof_sources} ${SNESRECOMP_ROOT}/runner/src/desktop/host_main.c PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/src/bof_port.h")
+endif()
 # Text-to-speech (src/bof_tts.c) speaks through SAPI 5.
 if(WIN32)
     target_link_libraries(BreathOfFireSNESRecomp PRIVATE sapi ole32 advapi32)
@@ -193,11 +215,16 @@ if(BOF_ARCHIPELAGO)
     if(WIN32)
         # DPAPI for the stored password; BCrypt for the WebSocket key, frame masks and the SHA-1 upgrade check
         target_link_libraries(BreathOfFireSNESRecomp PRIVATE crypt32 bcrypt)
+    else()
+        # SHA-1 for the WebSocket upgrade; and the same libcurl carries RetroAchievements (the engine's own
+        # find_package(CURL) is skipped on Android and would tie a Linux build to the player's distribution).
+        target_link_libraries(BreathOfFireSNESRecomp PRIVATE mbedcrypto)
+        target_compile_definitions(BreathOfFireSNESRecomp PRIVATE SNESRECOMP_RA_CURL=1)
     endif()
     # The WebSocket client on its own, for tools/test/ws/ws_test.py (not built by default).
     add_executable(bof_ws_test EXCLUDE_FROM_ALL tools/test/ws/ws_client.c src/bof_ws.c)
     target_include_directories(bof_ws_test PRIVATE src)
-    target_link_libraries(bof_ws_test PRIVATE CURL::libcurl_static ZLIB::ZLIB bcrypt)
+    target_link_libraries(bof_ws_test PRIVATE CURL::libcurl_static ZLIB::ZLIB $<IF:$<BOOL:${WIN32}>,bcrypt,mbedcrypto>)
 else()
     target_sources(BreathOfFireSNESRecomp PRIVATE src/bof_ap.c src/bof_ap_net.c)   # stubs: AP rows say "not in this build"
 endif()

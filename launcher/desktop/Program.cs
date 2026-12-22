@@ -1,0 +1,21 @@
+using Avalonia;
+using Companion.Launcher.Avalonia;
+using Companion.Launcher.Core;
+
+/// <summary>The Companion on Linux: the same adapter as Windows, on the kit's Avalonia window.</summary>
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        string? game = null;
+        var rest = new List<string>();
+        for (var i = 0; i < args.Length; i++)
+            if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
+            else rest.Add(args[i]);
+        args = rest.ToArray();
+        if (DirectPlay.IsRequested(args) && DirectPlay.Run(new LauncherController(new GameAdapter(gameFolder: game)), Console.Error) is { } exitCode) { Environment.ExitCode = exitCode; return; }
+        CompanionApp.AdapterFactory = () => new GameAdapter(gameFolder: game);
+        AppBuilder.Configure<CompanionApp>().UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args);
+    }
+}

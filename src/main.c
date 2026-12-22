@@ -58,6 +58,7 @@
 #include "bof_fieldguide.h"
 #include "bof_palpack.h"
 #include "bof_progress.h"
+#include "bof_touch.h"
 #include "achievements/snes_ra.h"
 #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
 
@@ -109,6 +110,7 @@ static void BofOnMachineReady(void)
     BofHudOnMachineReady();         /* after the modules whose HUD elements it registers */
     BofFieldGuideOnMachineReady();   /* after the stats: it listens to their events */
     BofPalPackOnMachineReady();
+    BofTouchOnMachineReady();
 }
 
 /* Real frames only (run-ahead's speculative frames run inside RtlRunFrame): stats observer, then the timer. */
@@ -120,6 +122,7 @@ static void BofAfterRunFrame(const SnesDesktopHostFrameStats *stats)
     BofFfAudioAfterFrame();
     BofFieldGuideAfterFrame();
     BofPalPackAfterFrame();
+    BofTouchAfterFrame();
 }
 
 /* At a real frame boundary, before the frame runs: the bag sort writes WRAM here (src/bof_gamedata.c). */

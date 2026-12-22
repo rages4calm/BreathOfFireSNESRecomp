@@ -22,6 +22,7 @@ BUILD="${BUILD_DIR:-build}"
 EXE="$BUILD/BreathOfFireSNESRecomp.exe"
 : "${BOF_ROM:?set BOF_ROM to your Breath of Fire (USA) ROM; it is read, never copied}"
 [ -f "$EXE" ] || { echo "no $EXE: build the game first" >&2; exit 1; }
+grep -q '^SNESRECOMP_BUILD_PROFILE:STRING=release' "$BUILD/CMakeCache.txt" || { echo "$BUILD is a quick test build (-O1): configure it with -DSNESRECOMP_BUILD_PROFILE=release" >&2; exit 1; }
 
 STAGE="$ROOT/dist/$NAME"
 rm -rf "$STAGE" "dist/$NAME.zip" "dist/$NAME.zip.sha256"
