@@ -14,8 +14,8 @@ for other in "$home "*/; do
     if [ -f "$other/VERSION" ] && newest "$(version "$other")" "$(version "$home")"; then home="${other%/}"; fi
 done
 if newest "$(version "$here")" "$(version "$home")"; then
-    # VERSION goes last: a copy that was cut short starts over next time.
-    mkdir -p "$home" && rm -f "$home/VERSION" && ( cd "$here" && for item in *; do
+    # VERSION goes last: after a copy that was cut short, the same folder is chosen again and the copy starts over.
+    mkdir -p "$home" && ( cd "$here" && for item in *; do
         [ "$item" = VERSION ] || cp -R "$item" "$home/" || exit 1; done ) && cp "$here/VERSION" "$home/" || {
         echo "Breath of Fire: could not write to $home" >&2; exit 1; }
 fi
