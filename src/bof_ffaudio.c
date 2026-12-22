@@ -27,6 +27,10 @@
  *                 When Turbo is released the game's chip is heard again from where the game really is; the
  *                 shadow plays on for the few frames the host needs to refill its cushion, then fades out over
  *                 one mix block, so there is no gap.
+ *                 With BATTLE SPEED on (src/bof_battlespeed.c) fast-forward goes on and off several times in one
+ *                 battle, and each release would skip the song ahead by what was never heard. So in such a battle
+ *                 the shadow is held: it stays the one heard at 1x too, and the game's chip comes back when the
+ *                 game changes the song or the battle ends, where there is no tune left to skip.
  *   SPED UP       the original behaviour: the game's own chip, fast.
  *   MUTE          the game's chip is silent while Turbo is held (a music pack's track still plays).
  *
@@ -40,6 +44,7 @@
  */
 #include "bof_ffaudio.h"
 
+#include "bof_battlespeed.h"
 #include "bof_music.h"
 #include "common_cpu_infra.h"
 #include "common_rtl.h"
@@ -81,6 +86,7 @@ typedef struct { uint8_t cmd; uint16_t rate; uint64_t stamp; } Command;
 
 /* Main thread only. */
 static int s_mode, s_turbo, s_log, s_fade, s_hooks;
+static int s_hold;                       /* fast-forward is over but the shadow is still the one heard (battle speed) */
 static volatile int s_resync;            /* set by the upload hook or the audio thread's stall watchdog */
 static uint32_t s_generation;
 static SNESModAudioStream s_stream;
@@ -320,8 +326,9 @@ static void stop_stream(void)
     RtlApuUnlock();
 }
 
-void BofFfAudioTurboChanged(int on)
+static void turbo_set(int on)
 {
+    s_hold = 0;
     s_turbo = on != 0;
     FLOG("turbo %s, mode %s", on ? "on" : "off", kNames[s_mode]);
     if (s_turbo) {
@@ -350,6 +357,18 @@ void BofFfAudioTurboChanged(int on)
     }
 }
 
+static int shadow_playing(void)
+{
+    return s_turbo && s_mode == kNormal && s_live && s_stream != SNES_MOD_AUDIO_STREAM_INVALID && snes_mod_audio_stream_active(s_stream);
+}
+
+void BofFfAudioTurboChanged(int on)
+{
+    if (on && s_hold) { s_hold = 0; FLOG("turbo on, shadow still playing"); return; }
+    if (!on && BofBattleSpeedInBattle() && !s_resync && shadow_playing()) { s_hold = 1; FLOG("turbo off, shadow held"); return; }
+    turbo_set(on);
+}
+
 /* Real frames, main thread. */
 void BofFfAudioAfterFrame(void)
 {
@@ -369,6 +388,11 @@ void BofFfAudioAfterFrame(void)
         --s_fade;
         if (s_fade == kFadeOutAt) snes_mod_audio_set_stream_gain(s_stream, 0);   /* ramps over the next mix block */
         if (s_fade == 0) stop_stream();
+    }
+    /* A new song, a state load, the end of the battle or the option turned off: back to the game's own chip. */
+    if (s_hold && (s_resync || !BofBattleSpeedInBattle() || !shadow_playing() || snes_mod_audio_reset_generation() != s_generation)) {
+        s_resync = 0;
+        turbo_set(0);
     }
     if (!s_turbo || s_mode == kOriginal) return;
     if (s_log && g_snes && g_snes->apu) {   /* the game's chip must publish nothing while it is suppressed */
@@ -419,10 +443,10 @@ static void mode_set(void *ud, int value)
 {
     (void)ud;
     if (value < 0 || value >= kModes || value == s_mode) return;
-    const int turbo = s_turbo;
-    if (turbo) BofFfAudioTurboChanged(0);
+    const int turbo = s_turbo && !s_hold;
+    if (s_turbo) turbo_set(0);
     s_mode = value;
-    if (turbo) BofFfAudioTurboChanged(1);
+    if (turbo) turbo_set(1);
     char path[1024];
     if (!snesrecomp_exe_dir_path("ff_music.txt", path, sizeof path)) return;
     FILE *f = fopen(path, "wb");

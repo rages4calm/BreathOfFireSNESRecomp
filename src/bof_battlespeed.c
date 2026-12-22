@@ -33,6 +33,8 @@ static int round_playing(void)
     return (g_ram[0x0088] & 0x80) && g_ram[0x0F01] == 0x1E && g_ram[0x0F02] >= 0x04;
 }
 
+int BofBattleSpeedInBattle(void) { return s_speed > 1 && (g_ram[0x0088] & 0x80); }
+
 void BofBattleSpeedBeforeFrame(void)
 {
     const unsigned text = g_ram[0x0F42] | g_ram[0x0F43] << 8;
@@ -40,11 +42,11 @@ void BofBattleSpeedBeforeFrame(void)
     if (line || text != s_text) s_read = kReadFrames;
     else if (s_read) s_read--;
     s_text = text;
-    const int want = s_speed > 1 && round_playing() && !s_read ? s_speed : 1;
+    const int want = s_speed > 1 && round_playing() && !s_read ? s_speed : 0;   /* 0 = normal */
     if (want == snesrecomp_desktop_title_speed()) return;
     snesrecomp_desktop_set_title_speed(want);
     if (getenv("BOF_BATTLE_SPEED_LOG"))
-        fprintf(stderr, "[battlespeed] frame %d: %dx ($0F01=%02X $0F02=%02X)\n", snes_frame_counter, want, g_ram[0x0F01], g_ram[0x0F02]);
+        fprintf(stderr, "[battlespeed] frame %d: speed %d ($0F01=%02X $0F02=%02X)\n", snes_frame_counter, want, g_ram[0x0F01], g_ram[0x0F02]);
 }
 
 static int speed_get(void *ud) { (void)ud; return s_speed - 1; }
