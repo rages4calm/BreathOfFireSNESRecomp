@@ -237,7 +237,9 @@ static const SnesDesktopHostGame kGameHost = {
     .smoothing_supported = 1,
     /* The host's SHADER row (assets/shaders/*.glslp, *.slangp). BoF's own compare page listed the presets
      * until it was retired for the rows above; without this flag the Esc menu had no shader choice at all. */
+#ifndef __ANDROID__    /* the shader stage is desktop OpenGL */
     .shader_supported    = 1,
+#endif
     .display_aspect_supported = 1,
     /* The Esc menu's Jukebox page plays songs on a private sound chip while the game stays frozen. */
     .settings_menu_audio = BofJukeboxMenuAudio,
