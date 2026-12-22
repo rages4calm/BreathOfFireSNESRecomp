@@ -77,6 +77,9 @@ void BofTouchAfterFrame(void)
     }
     if (SDL_HasGamepad()) s |= kController;
     atomic_store(&s_state, s | kReady);
+    /* The engine buffers the log; Android ends an app without warning, so write it out once a second. */
+    static unsigned frames;
+    if (++frames % 60 == 0) { fflush(stdout); fflush(stderr); }
 }
 
 #define JAVA(ret, name) JNIEXPORT ret JNICALL Java_org_breathoffire_companion_GameActivity_##name
