@@ -763,7 +763,7 @@ void BofWideOnMachineReady(void)
     it.count = kSidesCount;
     it.get = SidesGet;
     it.set = SidesSet;
-    it.help = "Widescreen battles: the game draws its battle ground only 256 pixels wide. Art continues it with its own tiles, and blurs a side that would not join well. Blur fills the sides with a soft blur; Black leaves them black.";
+    it.help = "Widescreen battles: the game draws its battle ground only 256 pixels wide. Art continues it with its own tiles. Blur fills the sides with a soft blur; Black leaves them black.";
     snes_settings_menu_add(&it);
 }
 
@@ -806,8 +806,42 @@ static void BattleSides(void)
 int BofWideInBattle(void) { return s_battle; }
 
 /* Widescreen battles: the ground continues with its own tiles (engine
- * snes/ws_picture_extend.h). A side whose joins show keeps the blur. */
+ * snes/ws_picture_extend.h, the wide method). */
 static WsPictureExtension s_ext;
+
+/* All 103 grounds were looked at, at 16:9, 21:9 and 32:9 (2026-12-22). On these sides the engine's first method looks
+ * better: the wide one ends the wall early or bends it. By ground number ($7E:0C88), not by picture: some grounds are
+ * one picture in several colours. from: the least side width, in tiles, where that shows. */
+static const struct { uint8_t ground, side, from; } kFirstMethod[] = {
+    {0x10, 1, 16}, {0x23, 1, 16}, {0x2C, 1, 16}, {0x30, 1, 16}, {0x33, 1, 16}, {0x34, 1, 16}, {0x36, 0, 16},
+    {0x3E, 1, 16}, {0x48, 1, 16}, {0x4B, 0, 0}, {0x4D, 0, 0}, {0x53, 1, 16}, {0x65, 1, 16},
+};
+
+static bool BattleExtend(const struct Ppu *ppu, int number, int side)
+{
+    static int method = -1;   /* BOF_WS_SIDES_METHOD=1 or 2: one method everywhere, for side-by-side tests */
+    if (method < 0) { const char *e = getenv("BOF_WS_SIDES_METHOD"); method = e ? atoi(e) : 0; }
+    if (!WsPictureExtendLayerWith(ppu, 0, 4, 32, 0, 32, 20, side, method == 1 ? NULL : &kWsPictureWide, &s_ext)) return false;
+    if (method) return true;
+    static WsPictureExtension first;
+    int have = 0;
+    for (size_t i = 0; i < sizeof kFirstMethod / sizeof *kFirstMethod; i++) {
+        if (kFirstMethod[i].ground != number || side < kFirstMethod[i].from) continue;
+        if (!have && !WsPictureExtendLayer(ppu, 0, 4, 32, 0, 32, 20, side, &first)) break;
+        have = 1;
+        const int right = kFirstMethod[i].side;
+        s_ext.score[right] = first.score[right];
+        memcpy(right ? s_ext.right : s_ext.left, right ? first.right : first.left, sizeof s_ext.left);
+    }
+    /* The last boss is part of this ground, at its left edge: let the arms end, but do not start a second one. The
+     * right side is all black, so its tiles are the empty ones. */
+    enum { kBossGround = 0x5D, kBossReach = 5 };
+    if (number == kBossGround)
+        for (int row = 0; row < s_ext.rows; row++)
+            for (int col = 0; col < side - kBossReach; col++)
+                s_ext.left[row * side + col] = s_ext.right[row * side + side - 1];
+    return true;
+}
 static WsShadowSource BattleProvide(void *context, uint32_t tx, uint32_t ty, uint16_t *entry)
 {
     (void)context;
@@ -818,27 +852,30 @@ static WsShadowSource BattleProvide(void *context, uint32_t tx, uint32_t ty, uin
 static void BattlePolicy(const struct Ppu *ppu)
 {
     static uint64_t key;
-    static int key_side;
-    static float limit;
+    static int key_side, key_ground, key_dark;
+    static uint16_t key_colours[128];
     s_bside[0] = s_bside[1] = 0;
     if (s_bg3_wide) {
         s_bg3_wide = 0;
         PpuSetWidescreenBg3Widen(g_ppu, 0);
         PpuSetWidescreenLayerClampBand(g_ppu, 2, 0, 0);
     }
-    if (s_battle_sides != kSides_Art || !s_battle || s_active || !(ppu->inidisp & 15)) return;
+    if (s_battle_sides != kSides_Art || !s_battle || s_active) return;
+    const int dark = !(ppu->inidisp & 15);
+    if (dark && !InBattle()) return;
     const int budget = g_ppu->extraLeftRight, side = (budget + 15) >> 3, ground = BattleLine(ppu);
     if (!budget) return;
     if (ground) {
         const uint64_t k = WsPictureLayerKey(ppu, 0, 4, 32, 0, 32, 20);
-        if (k != key || side != key_side) {
+        const int number = g_ram[0x0C88];   /* $94:ED23 */
+        /* The sides take up to 60 ms at 32:9, so they are made while the screen is still black before the fight. The
+         * solver looks at colours: if those changed before the first frame that shows, it runs again. */
+        const int recoloured = key_dark && memcmp(key_colours, ppu->cgram, sizeof key_colours) != 0;
+        if (k != key || side != key_side || number != key_ground || recoloured) {
             key = 0;
-            static int first_method = -1;   /* BOF_WS_SIDES_METHOD=1: the older solver, for side-by-side tests */
-            if (first_method < 0) { const char *e = getenv("BOF_WS_SIDES_METHOD"); first_method = e && *e == '1'; }
             const uint64_t t0 = SDL_GetPerformanceCounter();
-            if (!WsPictureExtendLayerWith(ppu, 0, 4, 32, 0, 32, 20, side, first_method ? NULL : &kWsPictureWide, &s_ext)) return;
+            if (!BattleExtend(ppu, number, side)) return;
             const double ms = 1000.0 * (double)(SDL_GetPerformanceCounter() - t0) / (double)SDL_GetPerformanceFrequency();
-            limit = first_method ? 8.0f : 1e9f;
             /* Hand touch-ups, optional: battle_sides/<key>.txt beside the exe. */
             char name[64], path[1100];
             snprintf(name, sizeof name, "battle_sides/%016llx.txt", (unsigned long long)k);
@@ -846,15 +883,16 @@ static void BattlePolicy(const struct Ppu *ppu)
                 if (getenv("BOF_WS_SIDES_SAVE")) WsPictureExtensionSave(&s_ext, k, path);
                 WsPictureExtensionTouchUp(&s_ext, k, path);
             }
-            fprintf(stderr, "[bof_ws] battle sides %016llx: %.1f/%.1f, %d tiles, %.1f ms\n", (unsigned long long)k, s_ext.score[0], s_ext.score[1], side, ms);
-            key = k; key_side = side;
+            fprintf(stderr, "[bof_ws] battle sides %016llx: ground %02X, %.1f/%.1f, %d tiles, %.1f ms%s\n", (unsigned long long)k, number, s_ext.score[0], s_ext.score[1], side, ms, dark ? " while black" : "");
+            key = k; key_side = side; key_ground = number;
+            memcpy(key_colours, ppu->cgram, sizeof key_colours);
         }
+        key_dark = dark;
     } else if (!key || side != key_side || !InBattle()) return;
+    if (dark) return;
     /* Lightning and the last bosses' red flash take the ground off for a few frames: the sides stay open then
      * and show the same flat colour as the picture. */
-    s_bside[0] = s_ext.score[0] <= limit ? budget : 0;
-    s_bside[1] = s_ext.score[1] <= limit ? budget : 0;
-    if (!s_bside[0] && !s_bside[1]) return;
+    s_bside[0] = s_bside[1] = budget;
     if (ground) {
         const uint32_t x = ppu->hScroll[0] & 0x1FF, y = ((ppu->vScroll[0] & 0x3FF) - 0x300) & 0x3FF;
         const int yy = y >= 0x200 ? (int)y - 0x400 : (int)y;
