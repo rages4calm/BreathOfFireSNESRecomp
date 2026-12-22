@@ -25,6 +25,7 @@
  * complete list of hooks and what each is for.
  */
 
+#include "common_rtl.h"
 #include "host_main.h"
 #include "game_rtl.h"
 #include "bof_romedit.h"
@@ -55,6 +56,7 @@
 #include "bof_menuinfo.h"
 #include "bof_hud.h"
 #include "bof_statspanel.h"
+#include <string.h>
 #include "bof_fieldguide.h"
 #include "bof_palpack.h"
 #include "bof_progress.h"
@@ -112,8 +114,35 @@ static void BofOnMachineReady(void)
 }
 
 /* Real frames only (run-ahead's speculative frames run inside RtlRunFrame): stats observer, then the timer. */
+/* In-game saves outlive a loaded save state (issue #9). A state holds a copy of the whole battery save from its own
+ * moment, so one wrong F1 put an old one, or an empty one, over the player's saves, and quitting wrote it to disk.
+ * The save as it was before the load is put back. If it holds no save at all, the state's copy stays. A state given as
+ * a file (--load-state) and rewind work as before. */
+static uint8 s_battery[0x2000];
+
+static bool BatteryHasSave(const uint8 *sram)
+{
+    for (int slot = 0; slot < 3; slot++)   /* the game marks each used slot */
+        if (!memcmp(sram + slot * 0xA00 + 2, "CAPCOM!!", 8)) return true;
+    return false;
+}
+
+static void BatteryRemember(void)
+{
+    if (g_sram && g_sram_size == (int)sizeof s_battery) memcpy(s_battery, g_sram, sizeof s_battery);
+}
+
+static void BatteryAfterStateLoad(int source)
+{
+    if (source < 0 || !g_sram || g_sram_size != (int)sizeof s_battery || !BatteryHasSave(s_battery)) return;
+    if (!memcmp(g_sram, s_battery, sizeof s_battery)) return;
+    memcpy(g_sram, s_battery, sizeof s_battery);
+    fprintf(stderr, "[saves] state %d holds an older battery save; the in-game saves were kept\n", source + 1);
+}
+
 static void BofAfterRunFrame(const SnesDesktopHostFrameStats *stats)
 {
+    BatteryRemember();
     (void)stats;
     BofStatsAfterFrame();
     BofTimerAfterFrame();
@@ -125,6 +154,7 @@ static void BofAfterRunFrame(const SnesDesktopHostFrameStats *stats)
 /* At a real frame boundary, before the frame runs: the bag sort writes WRAM here (src/bof_gamedata.c). */
 static void BofBeforeRunFrame(void)
 {
+    BatteryRemember();
     BofRomEditBeforeFrame();     /* first: the stat recalc below reads the tables a switch may have changed */
     BofDefinitiveBeforeFrame();  /* Kaiser's colours when CONTINUE AFTER THE ENDING flips (src/bof_definitive.c) */
     BofGameDataBeforeFrame();
@@ -181,6 +211,7 @@ static void BofAfterConfig(void)
 /* Both the stats (practice-run marking) and the Field Guide (its map) follow a save-state load. */
 static void BofOnStateLoaded(int source)
 {
+    BatteryAfterStateLoad(source);   /* first: the others look at the battery save */
     BofStatsOnStateLoaded(source);
     BofFieldGuideOnStateLoaded(source);
     BofDefxNamesAfterStateLoad();

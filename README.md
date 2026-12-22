@@ -138,7 +138,8 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 - **Hold to run:** hold B to walk at twice the speed; followers keep in line, events keep their timing.
 - **Battle options:** random battles on/off (bosses and story battles still happen), encounter rate
   1/4x to 16x, EXP and gold multipliers up to 16x (2x EXP and 3x gold match the GBA version).
-- **Save anywhere:** save states (Shift+F1-F10 save, F1-F10 load) and "Resume where you left off".
+- **Save anywhere:** save states (Shift+F1-F10 save, F1-F10 load) and "Resume where you left off". Loading a state
+  never changes the saves you made in the game.
 - **Fast-forward with clean music:** turbo runs the game fast while the music keeps playing normally
   instead of clicking.
 - **Mouse in menus:** hover and click in the game's own menus (the game moves its own cursor).
@@ -265,9 +266,8 @@ the items are shuffled between all of them. Support is built into the game, no e
 [docs/ARCHIPELAGO.md](docs/ARCHIPELAGO.md).
 
 **How are battles widescreen?** The game builds each battle's ground as one fixed 256-pixel-wide picture with no
-art past its edges, so the sides are made up from that picture's own tiles, following the slope of its walls. A few
-grounds have a side that would not join well; that side gets a soft blur instead. Very wide screens (32:9) show some
-repetition near the edges. Prefer the old look? **Battle sides** in the Companion or the Esc menu: Art, Blur or Black.
+art past its edges, so the sides are made up from that picture's own tiles, following the slope of its walls. Very wide
+screens (32:9) show some repetition near the edges. Prefer the old look? **Battle sides** in the Companion or the Esc menu: Art, Blur or Black.
 Under the battle, the game draws its menus on black, as on the console.
 
 **Some screens go back to 4:3 for a moment. Is that a bug?** No. Before widening, every frame is checked

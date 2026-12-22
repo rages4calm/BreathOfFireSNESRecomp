@@ -112,7 +112,7 @@ public static class NativeConfig
         Choices: new[] { new ChoiceItem("off", "Off"), new ChoiceItem("hold_b", "Hold B") });
 
     private static readonly OptionDefinition BattleSides = new(BattleSidesId, "Display", "Widescreen battle sides", OptionKind.Choice, OptionValue.From("art"),
-        "The game draws its battle ground only 256 pixels wide. Art continues it with its own tiles, and blurs a side that would not join well. Blur fills the sides with a soft blur of it. Black leaves them black. Also in the in-game settings (BATTLE SIDES); applies at once.",
+        "The game draws its battle ground only 256 pixels wide. Art continues it with its own tiles. Blur fills the sides with a soft blur of it. Black leaves them black. Also in the in-game settings (BATTLE SIDES); applies at once.",
         Choices: new[] { new ChoiceItem("art", "Art"), new ChoiceItem("blur", "Blur"), new ChoiceItem("black", "Black") });
 
     // ---------------------------------------------------------------- palette packs (src/bof_palpack.c): palette_pack.txt, packs/<name>.txt
