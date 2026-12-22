@@ -62,6 +62,7 @@
 #include "bof_motion.h"
 #include "bof_wave.h"
 #include "bof_flash.h"
+#include <SDL3/SDL.h>
 
 extern int snes_frame_counter;
 
@@ -818,6 +819,7 @@ static void BattlePolicy(const struct Ppu *ppu)
 {
     static uint64_t key;
     static int key_side;
+    static float limit;
     s_bside[0] = s_bside[1] = 0;
     if (s_bg3_wide) {
         s_bg3_wide = 0;
@@ -831,7 +833,12 @@ static void BattlePolicy(const struct Ppu *ppu)
         const uint64_t k = WsPictureLayerKey(ppu, 0, 4, 32, 0, 32, 20);
         if (k != key || side != key_side) {
             key = 0;
-            if (!WsPictureExtendLayer(ppu, 0, 4, 32, 0, 32, 20, side, &s_ext)) return;
+            static int first_method = -1;   /* BOF_WS_SIDES_METHOD=1: the older solver, for side-by-side tests */
+            if (first_method < 0) { const char *e = getenv("BOF_WS_SIDES_METHOD"); first_method = e && *e == '1'; }
+            const uint64_t t0 = SDL_GetPerformanceCounter();
+            if (!WsPictureExtendLayerWith(ppu, 0, 4, 32, 0, 32, 20, side, first_method ? NULL : &kWsPictureWide, &s_ext)) return;
+            const double ms = 1000.0 * (double)(SDL_GetPerformanceCounter() - t0) / (double)SDL_GetPerformanceFrequency();
+            limit = first_method ? 8.0f : 1e9f;
             /* Hand touch-ups, optional: battle_sides/<key>.txt beside the exe. */
             char name[64], path[1100];
             snprintf(name, sizeof name, "battle_sides/%016llx.txt", (unsigned long long)k);
@@ -839,13 +846,12 @@ static void BattlePolicy(const struct Ppu *ppu)
                 if (getenv("BOF_WS_SIDES_SAVE")) WsPictureExtensionSave(&s_ext, k, path);
                 WsPictureExtensionTouchUp(&s_ext, k, path);
             }
-            fprintf(stderr, "[bof_ws] battle sides %016llx: %.1f/%.1f\n", (unsigned long long)k, s_ext.score[0], s_ext.score[1]);
+            fprintf(stderr, "[bof_ws] battle sides %016llx: %.1f/%.1f, %d tiles, %.1f ms\n", (unsigned long long)k, s_ext.score[0], s_ext.score[1], side, ms);
             key = k; key_side = side;
         }
     } else if (!key || side != key_side || !InBattle()) return;
     /* Lightning and the last bosses' red flash take the ground off for a few frames: the sides stay open then
      * and show the same flat colour as the picture. */
-    const float limit = 8.0f;
     s_bside[0] = s_ext.score[0] <= limit ? budget : 0;
     s_bside[1] = s_ext.score[1] <= limit ? budget : 0;
     if (!s_bside[0] && !s_bside[1]) return;
