@@ -17,3 +17,6 @@ target_include_directories(zlibstatic INTERFACE
 if(NOT TARGET ZLIB::ZLIB)
     add_library(ZLIB::ZLIB ALIAS zlibstatic)
 endif()
+# The engine's save-state store test-compiles against ZLIB::ZLIB before using it. That separate test project cannot see
+# a target built here, so answer for it: this zlib is built by the same compiler.
+set(RECOMP_PERSISTENCE_SYSTEM_ZLIB_USABLE ON CACHE INTERNAL "")
