@@ -79,7 +79,8 @@ public final class GameActivity extends SDLActivity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         final InputDevice d = e.getDevice();
-        final boolean pad = d != null && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
+        final boolean pad = KeyEvent.isGamepadButton(e.getKeyCode()) ||
+                d != null && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && !pad && !mBrokenLibraries) {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) back();
             return true;
