@@ -61,6 +61,7 @@
 #include "bof_palpack.h"
 #include "bof_progress.h"
 #include "bof_touch.h"
+#include "bof_battlespeed.h"
 #include "achievements/snes_ra.h"
 #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
 
@@ -91,6 +92,7 @@ static void BofOnMachineReady(void)
     BofRunOnMachineReady();
     BofWideOnMachineReady();
     BofAssistOnMachineReady();
+    BofBattleSpeedOnMachineReady();
     BofTeleportOnMachineReady();
     BofStatsOnMachineReady();
     BofProgressOnMachineReady();   /* after the teleport tests: it shares their formation hook */
@@ -161,6 +163,7 @@ static void BofBeforeRunFrame(void)
     BofRomEditBeforeFrame();     /* first: the stat recalc below reads the tables a switch may have changed */
     BofDefinitiveBeforeFrame();  /* Kaiser's colours when CONTINUE AFTER THE ENDING flips (src/bof_definitive.c) */
     BofGameDataBeforeFrame();
+    BofBattleSpeedBeforeFrame();
     BofDeBalanceBeforeFrame();   /* the members' stats after the Definitive balance changes (src/bof_debalance.c) */
 }
 

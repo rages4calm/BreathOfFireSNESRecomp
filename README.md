@@ -140,6 +140,8 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 ### Play
 - **Text speed:** Original, Fast or Instant.
 - **Hold to run:** hold B to walk at twice the speed; followers keep in line, events keep their timing.
+- **Battle speed:** attacks, spells and enemy turns at 2x, 3x or 4x, while battle menus and messages keep their
+  normal speed. Nothing outside battles changes, and there is no button to hold.
 - **Battle options:** random battles on/off (bosses and story battles still happen), encounter rate
   1/4x to 16x, EXP and gold multipliers up to 16x (2x EXP and 3x gold match the GBA version).
 - **Save anywhere:** save states (Shift+F1-F10 save, F1-F10 load) and "Resume where you left off". Loading a state
