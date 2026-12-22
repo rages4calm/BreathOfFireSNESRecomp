@@ -6,7 +6,7 @@
 #
 # Usage: DEFAULT_CONFIG=<config.default.ini> scripts/package_android.sh [arm64|x64] [build folder]
 #   DEFAULT_CONFIG: the game's own first-run config.ini; scripts/package_release.sh leaves one in dist/<windows release>/.
-#   Signing: BOF_KEYSTORE, BOF_KEY_ALIAS, BOF_KEYSTORE_PASS_FILE (a file holding the password). Without them the APK gets this
+#   Signing: BOF_KEYSTORE, BOF_KEY_ALIAS, BOF_KEYSTORE_PASS_FILE (the password on two lines, the same twice: apksigner reads one line per password). Without them the APK gets this
 #   machine's debug key: fine for testing, never for a release, since Android only updates an app signed with the same key.
 # Needs: build-android-<arch>/libmain.so, the Android SDK + NDK, JDK 21, the .NET 10 SDK with the android workload.
 set -euo pipefail
