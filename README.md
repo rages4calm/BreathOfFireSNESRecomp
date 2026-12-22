@@ -3,7 +3,7 @@
 A native recompilation of **Breath of Fire** (USA), built on
 [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp).
 
-The game runs natively on your PC from your own ROM, with options the
+The game runs natively on Windows, Linux and Android from your own ROM, with options the
 original never had. Settings live in the Breath of Fire Companion Launcher
 (`launcher/`) and in the in-game settings menu.
 
@@ -14,7 +14,7 @@ original never had. Settings live in the Breath of Fire Companion Launcher
   <img src="docs/images/town.png" alt="A town in 16:9 widescreen" width="49%">
 </p>
 <p align="center">
-  <img src="docs/images/battle.png" alt="A battle in 16:9 widescreen, the sides softly blurred" width="49%">
+  <img src="docs/images/battle.png" alt="A battle in 16:9 widescreen, the ground continuing to both edges" width="49%">
   <img src="docs/images/castle.png" alt="A castle interior in 16:9 widescreen" width="49%">
 </p>
 
@@ -116,7 +116,7 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 ### Picture and display
 - **Widescreen, 16:9 up to 32:9.** Towns, dungeons and the world map are widened from the game's own map
   data (nothing is guessed or stretched), and objects past the old screen edge stay alive so nothing pops
-  in. Battles continue their ground at the sides with its own tiles (or a soft blur, or black); menus and story
+  in. Battles continue their ground, walls and slopes to the screen edge with the scene's own tiles (or, if you prefer, a soft blur or black); menus and story
   scenes stay 4:3. Widescreen shape and pixel shape are selectable.
 - **Smooth motion** on 75/120/144/240 Hz and variable-refresh screens: in-between pictures with the map
   and characters moved part of the way, at sub-pixel steps, so walking and scrolling glide. Nothing is
@@ -236,7 +236,7 @@ in [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
 
 ## FAQ
 
-**Is this an emulator?** No. The game's code was translated to C and compiled into a normal Windows program,
+**Is this an emulator?** No. The game's code was translated to C and compiled into a normal program for Windows, Linux and Android,
 so it runs natively. That is what makes widescreen, smooth motion and the extras possible.
 
 **Do I need the ROM? Is the game included?** You need your own **Breath of Fire (USA)** SNES ROM. Nothing from
