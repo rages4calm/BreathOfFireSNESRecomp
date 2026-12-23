@@ -55,7 +55,7 @@ typedef struct BofMouseScreen {
 static int in_battle(void) { return (g_ram[0x0088] & 0x80) != 0; }
 /* The field menu's pages. Leaving a page with the menu button closes the whole menu at once and leaves $0F02 / $0F03 at
  * that page, so they only mean something while a window is up: $0C8A is the menu's command and $0E28 an open window,
- * and the game clears both when it closes (seen after the status sheet, magic list and item list; issue 12). */
+ * and the game clears both when it closes (seen after the status, magic, equip, item and shop pages; issue 12). */
 int BofMouseFieldMenuOpen(void) { return !in_battle() && (g_ram[0x0C8A] || g_ram[0x0E28]); }
 /* The pages only the field menu itself has. $0C8A = 2 is a conversation, whose first frame still has the old page. */
 int BofMouseMenuPageOpen(void) { return !in_battle() && g_ram[0x0C8A] && g_ram[0x0C8A] != 2; }
@@ -67,13 +67,13 @@ static int item_list(void)
     const uint8_t m = g_ram[0x0F02];   /* $08 Use, $0E Swap, $1C Trash: one grid */
     return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xD2 && (m == 0x08 || m == 0x0E || m == 0x1C);
 }
-static int shop_bar(void) { return !in_battle() && g_ram[0x0F0C] == 0xC4 && g_ram[0x0F02] == 0x10 && g_ram[0x0F03] == 0x02; }
+static int shop_bar(void) { return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xC4 && g_ram[0x0F02] == 0x10 && g_ram[0x0F03] == 0x02; }
 static int shop_list(void)   /* $12 Buy, $14 the second icon's list, $18 the "?" (look at an item) list */
 {
     const uint8_t m = g_ram[0x0F02];
-    return !in_battle() && g_ram[0x0F0C] == 0xC4 && (m == 0x12 || m == 0x14 || m == 0x18);
+    return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xC4 && (m == 0x12 || m == 0x14 || m == 0x18);
 }
-static int sell_list(void) { return !in_battle() && g_ram[0x0F0C] == 0xC4 && g_ram[0x0F02] == 0x16; }   /* the bag, 3 columns */
+static int sell_list(void) { return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xC4 && g_ram[0x0F02] == 0x16; }   /* the bag, 3 columns */
 /* Party screens. $0F0C is not their layout (it keeps what the last member's sub-screen left), so they go by $0F02 and
  * $0F03: $0F03 = 2 is the first pick, with $0F02 $16 Swap, $18 ST, $20 equip, $22 magic; $0F03 = 4 the next screen. */
 static int party_pick(void)

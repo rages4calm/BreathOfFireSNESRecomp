@@ -565,7 +565,7 @@ static void draw_item_help(const Canvas *c)
 
 static int item_help_open(void)
 {
-    return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xD2 && g_ram[0x0F02] == 0x0C;
+    return (g_ram[0x0F0E] == 5 ? BofMouseFieldMenuOpen() : BofMouseMenuPageOpen()) && g_ram[0x0F0C] == 0xD2 && g_ram[0x0F02] == 0x0C;
 }
 
 int BofMenuInfoDraw(uint32_t *px, int stride, int w, int h, int pillar)
