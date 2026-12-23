@@ -7,6 +7,9 @@ The game runs natively on Windows, Linux and Android from your own ROM, with opt
 original never had. Settings live in the Breath of Fire Companion Launcher
 (`launcher/`) and in the in-game settings menu.
 
+**Breath of Fire Definitive Edition is supported, rewritten story included.** It is optional and takes one button:
+see [Definitive Edition](#definitive-edition).
+
 **Discord:** `chrono.trigger` (project author) · [**R.A.I.D. — Retro AI Development**](https://discord.gg/Ad9BwSzctP)
 
 <p align="center">
@@ -38,6 +41,39 @@ Windows 10/11, 64-bit. Questions people ask a lot are answered in the [FAQ](#faq
 **Linux and Steam Deck:** download the `.AppImage` or the `linux-x64.zip`. **Android:** download the `android-arm64.apk`.
 Both come from the same [Releases](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases/latest) page; the steps are in
 [docs/LINUX_ANDROID.md](docs/LINUX_ANDROID.md).
+
+## Definitive Edition
+
+**Yes, it is supported**, on Windows, Linux and Android. The rewritten story, the art and all the gameplay changes of
+the **Breath of Fire Definitive Edition** fan hack (version 4.1) are optional. Take all of it or only the parts you like.
+
+1. Download the Definitive Edition **4.1** patch and extract it, so you have the `.ips` file.
+2. In the Companion open **Definitive Edition** (second page) and press **Set up Definitive Edition**. Choose the `.ips`.
+3. Press **Play**.
+
+- **Do not patch your ROM.** Pick your original USA ROM as usual; the game reads the patch by itself.
+- **Your saves carry on**, both ways.
+- **Want the changes but the original story?** Press **Only the gameplay, keep the original story**. That needs no `.ips`,
+  and RetroAchievements keep working.
+- **Changed your mind?** Each part has its own switch, and **Back to the original game** turns them all off.
+- Only the rewritten story turns RetroAchievements off. The patch is not included; it is the hack authors' work.
+
+What each part does: [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
+
+## What works together
+
+Almost everything can be mixed. The Companion greys out a setting that cannot work with your other choices and says why.
+The full list is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). The ones people ask about:
+
+| | RetroAchievements | Rewritten story | Definitive gameplay and art | Randomizer | Archipelago |
+|---|---|---|---|---|---|
+| **English (original story)** | yes | - | yes | yes | yes |
+| **Rewritten story** | no | - | yes | yes | not tested |
+| **Translation** (Portuguese, Spanish, French, Italian) | no | no, one script at a time | yes, but item and enemy names are English only | yes | not tested |
+| **Randomizer** | no | yes | yes, shuffled chests and shops win | - | no, one or the other |
+| **Archipelago** | no | not tested | yes, shuffled chests win | no, one or the other | - |
+| **GBA battle UI and portraits** | yes | yes | yes, GBA portraits replace the hack's | yes | yes |
+| **Music packs, widescreen, shaders** | yes | yes | yes | yes | yes |
 
 ## Controls and the in-game menu
 
@@ -170,11 +206,9 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
   ([docs/BUGFIXES.md](docs/BUGFIXES.md)).
 
 ### Definitive Edition switches (all off by default)
-Inspired by the **Breath of Fire Definitive Edition** fan hack, reimplemented as switches on the original
-game. Its rewritten story and its art are optional too, read from your own copy of the hack. Details in
-[docs/DEFINITIVE.md](docs/DEFINITIVE.md).
-- **The rewritten script:** add the hack's 4.1 `.ips` on the Companion's Language page and pick **English,
-  Definitive Edition script**. It uses your normal saves.
+The parts of the **Breath of Fire Definitive Edition** fan hack, as switches on the original game. How to turn
+them on: [Definitive Edition](#definitive-edition). Details in [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
+- **Rewritten story:** the hack's whole new script, read from your own 4.1 `.ips`. It uses your normal saves.
 - **Definitive art:** the hack's portraits, sprite touch-ups and colours, from the same `.ips`.
 - **Definitive levels:** its faster EXP table, its stat growth, and higher levels for members who join later.
 - **Definitive names:** full item, gear and enemy names (Antidote, Moontear, MultiVit...) instead of the
@@ -262,9 +296,14 @@ Definitive names. Back the file up first.
 **Why was the very first start slow?** The game is one large unsigned program, and Windows Defender scans it
 in full the first time it runs (and again after each update). Later starts take a second or two.
 
-**Is it the Definitive Edition hack?** No, but its ideas are here as optional switches: full item and enemy
-names, the balance changes, the field changes, Karn's fusion order and New Game+ with Kaiser Ryu. The hack's
-rewritten story and its art work too, from your own copy of the hack. See [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
+**Does it support the Definitive Edition, with the rewritten story?** Yes, all of it, as options. Open the Companion's
+**Definitive Edition** page and press **Set up Definitive Edition**: see [Definitive Edition](#definitive-edition).
+
+**Can I use my already patched Definitive Edition ROM?** No. Pick the original USA ROM and give the Companion the `.ips`
+instead. The result is the same, and you can turn the parts on and off.
+
+**Which options can't be used together?** Few. The Companion greys them out with the reason; the table is under
+[What works together](#what-works-together).
 
 **Does my controller work? Can I swap A and B?** Any controller SDL knows works, including Xbox, PlayStation,
 Switch and handhelds like the ROG Ally or Steam Deck in Windows, plugged in at any time. Every button and key
@@ -296,7 +335,7 @@ battle interface changes; sprites, music and the rest of the game stay SNES. See
 accessory effects spelled out (e.g. ATK +10). With **Definitive names** on, items also have full names.
 
 **Is there an English retranslation?** There is a rewritten one. The English script is the original by default;
-the Definitive Edition's rewritten dialogue is a Language choice if you have the hack's 4.1 `.ips`. Fan translations into Portuguese, Spanish, French and
+the Definitive Edition's rewritten story is [one button away](#definitive-edition) if you have the hack's 4.1 `.ips`. Fan translations into Portuguese, Spanish, French and
 Italian can be applied from your own patch ([docs/LANGUAGES.md](docs/LANGUAGES.md)).
 
 **Does it change the story or the game's difficulty?** Not unless you turn something on. With every switch

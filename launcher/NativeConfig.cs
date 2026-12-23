@@ -100,6 +100,13 @@ public static class NativeConfig
         "The game's language. A translation needs its patch (see the list below) and keeps its own saves; RetroAchievements work in English only. Takes effect the next time the game starts.",
         Choices: new[] { new ChoiceItem(Translations.English, "English") }.Concat(Translations.All.Select(entry => new ChoiceItem(entry.Code, entry.Name))).ToArray());
 
+    /// <summary>The Definitive script as an On/Off row on the Definitive Edition page. It is not a setting of its own: it reads and
+    /// writes the language (GameAdapter.Definitive.cs).</summary>
+    public const string DeScriptId = "play.de_script";
+    public static readonly OptionDefinition DeScript = new(DeScriptId, "Definitive Edition", "Rewritten story", OptionKind.Choice, OptionValue.From("off"),
+        "The hack's whole new script (from War of the Goddess): all dialogue, and new names for people, places and spells. Read from your own 4.1 .ips. The same as choosing \"English, Definitive Edition script\" on the Language page. It carries on from your normal English saves. Takes effect the next time the game starts.",
+        Choices: new[] { new ChoiceItem("off", "Off (original story)"), new ChoiceItem("on", "On") });
+
     private static readonly OptionDefinition OriginalMusic = new(OriginalMusicId, "Music", "Use original music", OptionKind.Boolean, OptionValue.From(false),
         "Play the SNES music even when a pack is imported. The pack stays in place. Takes effect the next time the game starts.");
 
@@ -262,27 +269,27 @@ public static class NativeConfig
         new(new("play.party_rotate", "Gameplay", "Party rotate", OptionKind.Choice, OptionValue.From("off"),
             "Rotate buttons: on the field, the Party rotate button sends the leader to the back of the front row and the next member leads; Party rotate back turns the other way. They are your own buttons, not the game's: R3 and L3 (the stick clicks) on a controller, E and Q on the keyboard. Change them on the Controllers page and under Keyboard. Start, L and R keep their own uses (Start opens the map on the world map). L and R (as in the Definitive Edition hack and the GBA version): R rotates forward and L back, and those two buttons no longer open their menu pages. Your button setup is not changed. Dialogue is unchanged and saves stay compatible. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "Rotate buttons (R3 / L3, E / Q)"), new ChoiceItem("lr", "L and R") }), "party_rotate.txt"),
-        new(new("play.de_names", "Gameplay", "Definitive item, gear and enemy names", OptionKind.Choice, OptionValue.From("off"),
+        new(new("play.de_names", "Definitive Edition", "Definitive item, gear and enemy names", OptionKind.Choice, OptionValue.From("off"),
             "On: items, gear and enemies use the names from the Definitive Edition hack (Antdt becomes Antidote, BronzSD becomes a sword icon and Long, Slime becomes Goo). Lists show full names next to the count. Dialogue, places and characters keep their original names. English only. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "On") }), "de_names.txt"),
         // ---- Definitive Edition gameplay switches (src/bof_definitive.c), one word file each; see DEFINITIVE.md
-        new(new("play.de_balance", "Gameplay", "Definitive balance", OptionKind.Choice, OptionValue.From("off"),
+        new(new("play.de_balance", "Definitive Edition", "Definitive balance", OptionKind.Choice, OptionValue.From("off"),
             "As in the Definitive Edition hack. On: its battle and gear balance. Attacks hit harder (x1.3) and each enemy has its own weaknesses and resistances to elements, some even absorb them; Wisdom (INT) boosts attack spells; the casters get the hack's spell lists and AP costs, and Bo and Ox learn spells by level; enemy stats, weapons and armour use the hack's numbers, with its new gear in shops, five chests and the flea market; gear gets the hack's effects (two-hit weapons, Spirit ring halves AP costs, Ivory charm halves magic and blocks death, Light bangle cures status); dragon breaths cost AP and Ryu turns back when it runs out; Ryu learns five healing spells for the field (his Magic menu there lists them instead of his dragons) and Gobi can use his sea abilities in any battle. ATK can reach 999 and DEF 655 (999 with stat uncap on). Dialogue and spell names are unchanged and saves stay compatible. Also in the in-game settings; applies at once, except that a member's ATK and DEF from gear update the next time their equipment changes.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "On") }), "de_balance.txt"),
-        new(new("play.de_levels", "Gameplay", "Definitive levels", OptionKind.Choice, OptionValue.From("off"),
+        new(new("play.de_levels", "Definitive Edition", "Definitive levels", OptionKind.Choice, OptionValue.From("off"),
             "As in the Definitive Edition hack. On: its EXP table, where high levels come much sooner; its stat growth, where most members gain less per level; and members who join later start at higher levels, with the EXP that level needs. Levels and stats you already have stay as they are. Turned off again, a member needs the original's EXP for the next level, which can be a long way. The Nina EXP fix has no effect while this is on. Dialogue is unchanged and saves stay compatible. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "On") }), "de_levels.txt"),
-        new(new("play.de_field", "Gameplay", "Definitive field changes", OptionKind.Choice, OptionValue.From("off"),
+        new(new("play.de_field", "Definitive Edition", "Definitive field changes", OptionKind.Choice, OptionValue.From("off"),
             "As in the Definitive Edition hack. On: Warp can take you to Prima once you have been there and also works on the Ocean Floor; Karn can walk through woods in any fusion that has Bo in it; Arad and Prima's buildings get the underwater ripple; Prima has no torches; the desert's bad tiles are fixed; Camlon's rubble clears once the frog is beaten, so you can walk straight out; and the D.Heart and B.Parts no longer need a trip back to Scande. A save that has visited Romero's basement shows Prima in the Warp list straight away. Dialogue is unchanged and saves stay compatible. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "On") }), "de_field.txt"),
-        new(new("play.de_fusion", "Gameplay", "Karn fusion order", OptionKind.Choice, OptionValue.From("original"),
+        new(new("play.de_fusion", "Definitive Edition", "Karn fusion order", OptionKind.Choice, OptionValue.From("original"),
             "Definitive (as in the Definitive Edition hack): Karn's first two fusions swap places, so the one learned first is Debo and the second Shin. Each keeps its own name, look, members and abilities in the field and in battle. Change it while Karn is not fused. Dialogue is unchanged and saves stay compatible. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("original", "Original"), new ChoiceItem("definitive", "Definitive") }), "de_fusion.txt"),
-        new(new("play.de_ngplus", "Gameplay", "Continue after the ending", OptionKind.Choice, OptionValue.From("off"),
+        new(new("play.de_ngplus", "Definitive Edition", "Continue after the ending", OptionKind.Choice, OptionValue.From("off"),
             "As in the Definitive Edition hack. On: when the ending finishes you are back in Drogen instead of the title screen, with your party, levels, items and gold, and can keep playing and save as usual. Dialogue is unchanged and saves stay compatible. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "On") }), "de_ngplus.txt"),
-        new(new("play.de_art", "Gameplay", "Definitive art", OptionKind.Choice, OptionValue.From("off"),
-            "As in the Definitive Edition hack. On: its character portraits, sprite touch-ups and colours. They are read from your own copy of the hack: put its version 4.1 .ips file in the game's languages folder (the Language row lists the same file for its script). Without the file the original art stays. With a translation that fills the extra cartridge space, the portraits stay the original's. Saves stay compatible. Also in the in-game settings; applies at once, and a screen that is already open changes when you open it again.",
+        new(new("play.de_art", "Definitive Edition", "Definitive art", OptionKind.Choice, OptionValue.From("off"),
+            "As in the Definitive Edition hack. On: its character portraits, sprite touch-ups and colours. They are read from your own copy of the hack: press Set up Definitive Edition above, or add its version 4.1 .ips on the Language page. Without the file the original art stays. With a translation that fills the extra cartridge space, the portraits stay the original's. Saves stay compatible. Also in the in-game settings; applies at once, and a screen that is already open changes when you open it again.",
             Choices: new[] { new ChoiceItem("off", "Off (original)"), new ChoiceItem("on", "On") }), "de_art.txt"),
     };
 

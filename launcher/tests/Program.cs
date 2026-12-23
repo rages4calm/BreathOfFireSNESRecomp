@@ -488,7 +488,7 @@ try
     // ---- RetroAchievements: blocked by a translation only
     Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("fr") })!.Contains("Français"), "translation blocks achievements, by name");
     Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("en") }) is null, "English keeps achievements");
-    Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("en-definitive") })!.Contains("Definitive Edition script"), "the Definitive script blocks achievements, by name");
+    Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("en-definitive") })!.Contains("rewritten story"), "the Definitive script blocks achievements, by name");
     Check(adapter.CredentialStore(profile) is not null, "token store beside the game");
     if (haveRom)
     {
@@ -521,6 +521,84 @@ try
             Check(!adapter.CheckReady(profile, adapter.ReadSettings(profile).Values).Summary.Contains("needs its patch"), "no missing-patch note");
         }
         else skipped.Add("patch identification (set BOF_LANGUAGES to the folder holding the six .ips)");
+    }
+
+    // ---- the Definitive Edition page: one button on, one off, and the story row that is the language
+    {
+        string Word(string file) => File.ReadAllText(Path.Combine(game, file)).Trim();
+        var gone = Path.Combine(game, "languages", "none"); // a folder is not a patch: ignored
+        Directory.CreateDirectory(gone);
+        var hasPatch = adapter.InstalledFor(adapter.ReadSettings(profile).Values).Languages.Contains(Translations.DefinitiveScript);
+        void Set(string id, string value) { var now = adapter.ReadSettings(profile); var v = now.Values.ToDictionary(p => p.Key, p => p.Value.Clone()); v[id] = OptionValue.From(value); adapter.ApplySettings(profile, v, now.Revision); }
+        Set("rando.enabled", "off"); Set("ap.enabled", "off");
+        adapter.ApplyDefinitive(profile, story: true);
+        Check(adapter.TurnDefinitiveOff(profile).Succeeded && Word("de_names.txt") == "off" && Word("de_levels.txt") == "off" && Word("de_fusion.txt") == "original" && Word("de_art.txt") == "off" && Word("shared_exp.txt") == "off" && Word("party_rotate.txt") == "off", "everything Definitive off");
+        Check(adapter.ApplyDefinitive(profile, story: false).Succeeded && Word("de_balance.txt") == "on" && Word("de_ngplus.txt") == "on" && Word("shared_exp.txt") == "pool" && Word("party_rotate.txt") == "lr", "the gameplay on");
+        Check(adapter.ReadSettings(profile).Values[NativeConfig.LanguageId].GetString() == "en" && Word("de_art.txt") == (hasPatch ? "on" : "off"), "the story stays, the art follows the patch");
+        Check(adapter.BlockedReason(profile, adapter.ReadSettings(profile).Values) is null, "the gameplay alone keeps achievements");
+        Check(adapter.ApplyDefinitive(profile, story: true).Succeeded && Word("language.txt") == "en-definitive" && adapter.ReadSettings(profile).Values[NativeConfig.DeScriptId].GetString() == "on", "the story is the language, and its row shows it");
+        Set(NativeConfig.DeScriptId, "off");
+        Check(Word("language.txt") == "en", "story off is English");
+        Set(NativeConfig.DeScriptId, "on");
+        Check(Word("language.txt") == "en-definitive", "story on is the Definitive script");
+        Set(NativeConfig.LanguageId, "fr");
+        Check(Word("language.txt") == "fr" && adapter.ReadSettings(profile).Values[NativeConfig.DeScriptId].GetString() == "off", "another language turns the story row off");
+        if (haveRom)
+        {
+            Check(adapter.AddDefinitivePatch(profile, junk)!.Contains("version 4.1"), "a wrong .ips is refused in words");
+            if (patches is not null && Directory.Exists(patches))
+            {
+                var french = Directory.EnumerateFiles(patches, "*.ips").First(f => Translations.Identify(RomCheck.ReadData(rom!), File.ReadAllBytes(f))?.Code == "fr");
+                Check(adapter.AddDefinitivePatch(profile, french)!.Contains("Français"), "a translation is named, not added as the hack");
+            }
+        }
+        Check(adapter.Definition.Options.Select(o => o.Section).Distinct().Take(2).SequenceEqual(new[] { "Game", "Definitive Edition" }), "the page comes right after Game");
+        adapter.TurnDefinitiveOff(profile);
+        Set(NativeConfig.LanguageId, "en");
+        Check(adapter.CheckReady(profile, adapter.ReadSettings(profile).Values).Summary.Contains("Definitive Edition: off (it is supported") || !haveRom, "the Play page says it is supported");
+    }
+
+    // ---- settings that rule each other out (Conflicts.cs)
+    {
+        var defaults = adapter.Definition.Options.ToDictionary(o => o.Id, o => o.DefaultValue.Clone(), StringComparer.Ordinal);
+        var all = new InstalledFiles(new[] { "en-definitive", "fr", "es" }, true);
+        var none = new InstalledFiles(Array.Empty<string>(), false);
+        IReadOnlyDictionary<string, SettingNote> With(InstalledFiles files, params (string Id, string Value)[] set)
+        {
+            var v = new Dictionary<string, JsonElement>(defaults, StringComparer.Ordinal);
+            foreach (var (id, value) in set) v[id] = v[id].ValueKind is JsonValueKind.True or JsonValueKind.False ? OptionValue.From(value == "true") : OptionValue.From(value);
+            var result = Conflicts.For(v, files);
+            foreach (var id in result.Keys) Check(defaults.ContainsKey(id), "a rule names a real setting: " + id);
+            return result;
+        }
+        bool Blocked(IReadOnlyDictionary<string, SettingNote> notes, string id) => notes.TryGetValue(id, out var n) && n.Blocks;
+        bool Noted(IReadOnlyDictionary<string, SettingNote> notes, string id) => notes.TryGetValue(id, out var n) && !n.Blocks;
+        var n = With(none);
+        Check(Blocked(n, "play.de_script") && Blocked(n, "play.de_art") && !n.ContainsKey("play.de_names") && Blocked(n, "battle.ui") && Blocked(n, "battle.portraits"), "without the .ips or the GBA ROM their rows are greyed, the rest is not");
+        n = With(none, ("play.de_art", "on"), ("battle.ui", "gba"));
+        Check(Noted(n, "play.de_art") && Noted(n, "battle.ui"), "one left on can still be turned off");
+        n = With(all);
+        Check(!Blocked(n, "play.de_script") && !n.ContainsKey("play.de_art") && !Blocked(n, "battle.ui") && !Blocked(n, "retroachievements.enabled"), "with the files in place nothing of them is greyed");
+        n = With(all, ("language", "en-definitive"));
+        Check(Blocked(n, "play.de_names") && Blocked(n, "retroachievements.enabled") && Noted(n, "language"), "the rewritten story: names follow it, achievements off");
+        n = With(none, ("language", "en-definitive"));
+        Check(!n.ContainsKey("play.de_names") && n["language"].Text.Contains("4.1 .ips"), "without its patch the script is not running, and the page says what is missing");
+        n = With(all, ("language", "fr"), ("play.de_art", "on"));
+        Check(Blocked(n, "play.de_names") && Noted(n, "play.de_art") && Noted(n, "play.de_balance"), "French: English-only names greyed, portraits noted");
+        n = With(all, ("language", "es"), ("play.de_art", "on"));
+        Check(Blocked(n, "play.de_names") && !n.ContainsKey("play.de_art"), "Spanish leaves room for the portraits");
+        n = With(all, ("battle.portraits", "gba"));
+        Check(Noted(n, "play.de_art") && !n.ContainsKey("battle.gba_colors"), "GBA faces win over the Definitive ones");
+        n = With(all, ("play.de_levels", "on"));
+        Check(Blocked(n, "fix.nina_exp"), "Definitive levels rules out Nina's EXP fix");
+        n = With(all, ("ap.enabled", "on"), ("rando.enabled", "on"));
+        Check(Blocked(n, "rando.enabled") && Blocked(n, "rando.shops") && Blocked(n, "retroachievements.enabled") && !n.ContainsKey("ap.slot"), "Archipelago rules out the randomizer and achievements");
+        n = With(all, ("rando.enabled", "on"));
+        Check(!Blocked(n, "rando.enabled") && Blocked(n, "retroachievements.enabled") && Blocked(n, "rando.traps") && Noted(n, "play.de_balance"), "the randomizer rules out achievements; the balance keeps the rest");
+        n = With(all, ("rando.preset", "custom"));
+        Check(!n.ContainsKey("rando.traps"), "Custom frees its three rows");
+        n = With(all, ("video.widescreen", "false"), ("video.shader", "assets/shaders/crt-soft.glslp"), ("video.smooth_motion", "on"), ("play.party_rotate", "on"), ("speedrun.timer", "both"));
+        Check(Blocked(n, "video.widescreen_shape") && Blocked(n, "video.smooth_motion") && Noted(n, "video.shader") && !n.ContainsKey("rotate.key") && !n.ContainsKey("speedrun.start"), "rows that belong to another setting follow it");
     }
 
     // ---- music: import a pack of silent tracks under foreign names

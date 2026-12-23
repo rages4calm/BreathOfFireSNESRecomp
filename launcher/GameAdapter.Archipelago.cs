@@ -9,7 +9,7 @@ public sealed partial class GameAdapter
     public const string ApSection = "Archipelago";
     private const string ApInstallTitle = "Install Breath of Fire into Archipelago", ApYamlTitle = "Save player YAML", ApTestTitle = "Test connection", ApNextTitle = "What to do next";
 
-    public IReadOnlyList<LauncherTool> Tools => AllTools.Where(HostPlatform.Offers).ToArray();
+    public IReadOnlyList<LauncherTool> Tools => DefinitiveTools.Concat(AllTools).Where(HostPlatform.Offers).ToArray();
     private LauncherTool[] AllTools => new[]
     {
         new LauncherTool("ap-next", ApNextTitle,

@@ -5,6 +5,11 @@ reimplements those rules on the original game as separate switches. Two things a
 rewritten script and its art: they are optional too, and are read from your own copy of the hack's `.ips`. Nothing of
 either ships with this project. Everything else works without the patch.
 
+**The quick way:** in the Companion open **Definitive Edition** and press **Set up Definitive Edition**. It asks for your
+4.1 `.ips` file once, then turns on every part below. **Only the gameplay, keep the original story** does the same
+without the story and needs no file. **Back to the original game** turns it all off. What gets in the way of what is in
+[COMPATIBILITY.md](COMPATIBILITY.md).
+
 - Every switch starts **off**. With all of them off, the game plays exactly as the original.
 - None of them changes the story text. The rewritten script is a **Language** choice (below); with it off, dialogue,
   place names and character names stay as they are. Item, gear and
@@ -14,7 +19,7 @@ either ships with this project. Everything else works without the patch.
   fits is wrapped. Three lines have no room to wrap and keep the old name: "the WtrJr. It will hold", "trade?
   GnPwdr for G.Bar?" and "recorded in this Book."
 - None of them changes the save format. Saves move freely between on and off.
-- Each switch has a row in the Companion launcher (group **Gameplay**) and in the in-game settings menu (Esc), and
+- Each switch has a row in the Companion launcher (page **Definitive Edition**) and in the in-game settings menu (Esc), and
   takes effect at once.
 
 Item, gear and enemy names, the balance gear records and the fusion order are data in the cartridge image. They
@@ -31,8 +36,8 @@ Addresses are SNES `bank:address` in the USA ROM (1.0). The code is in `src/bof_
 ## The rewritten script (Language: "English, Definitive Edition script")
 
 The hack replaces the game's English text with a new script (from the *War of the Goddess* hack). To play with it:
-in the Companion's **Language** page press **Add translation patch…**, pick the hack's version 4.1 `.ips`, choose
-**English, Definitive Edition script** and start the game. Pick English again to go back.
+press **Set up Definitive Edition** as above, or add the hack's version 4.1 `.ips` on the **Language** page and turn on
+**Rewritten story** (the same as the language **English, Definitive Edition script**). Turn it off to go back.
 
 - It brings all the messages, menus, spell, place and character names, and the letters and icons the script uses.
   Item, gear and enemy names follow it too.

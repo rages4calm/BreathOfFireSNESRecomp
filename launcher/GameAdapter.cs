@@ -83,7 +83,10 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
             OptionDefinition.FilePath(RomId, "Game", "Your ROM", DefaultRom(folder), PathPicker.File("SNES ROMs", "sfc", "smc"),
                 "The full path to your own Breath of Fire (USA) ROM. It is checked, never copied or changed. Translations are added on the Language page, not by patching this file."),
         };
-        options.AddRange(NativeConfig.Options);
+        // The Definitive Edition page comes right after the Game page: it is what most people look for.
+        options.Add(NativeConfig.DeScript);
+        options.AddRange(NativeConfig.Options.Where(option => option.Section == DefinitiveSection));
+        options.AddRange(NativeConfig.Options.Where(option => option.Section != DefinitiveSection));
         options.Add(NativeConfig.PalettePack(folder));
         options.Add(ArchipelagoTools.KeyItemsOption);      /* launcher-only, for the player YAML; last on the Archipelago page */
         options.Add(ArchipelagoTools.ProgressionOption);
@@ -102,6 +105,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         {
             SectionIntros = new Dictionary<string, string>
             {
+                [DefinitiveSection] = DefinitiveIntro,
                 [ApSection] = "Play Breath of Fire in an Archipelago multiworld room with other players and games.\n"
                     + "Joining a room: fill in Server, Port, Slot name and Password, press Test connection, turn Archipelago On, then Play.\n"
                     + "Generating a room: press Install Breath of Fire into Archipelago and Save player YAML, then Generate in the Archipelago Launcher.\n"
@@ -160,6 +164,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
                 nativeRevision = "unreadable";
             }
         }
+        values[NativeConfig.DeScriptId] = OptionValue.From(Text(values, NativeConfig.LanguageId) == Translations.DefinitiveScript ? "on" : "off");
         foreach (var option in Definition.Options) values.TryAdd(option.Id, option.DefaultValue.Clone());
         return new(values, stored.Revision + "|" + folder + "|" + nativeRevision);
     }
@@ -182,6 +187,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         using var gate = new FileStream(Path.Combine(ProfileDirectory(profile), "game-files.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var current = ReadSettings(profile);
         if (current.Revision != expectedRevision) throw new SettingsConflictException();
+        values = WithStory(current.Values, values);
         if (GbaProblem(current.Values, values) is { } gbaProblem) throw new SettingsValidationException(new[] { gbaProblem });
 
         // The launcher's own file: its two keys, plus anything else a newer launcher saved there.
@@ -251,9 +257,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var rom = RomCheck.Check(values.TryGetValue(RomId, out var r) ? r.GetString() ?? "" : "");
         if (rom.Kind != RomCheck.Kind.Usa) return new(false, rom.Message) { Choose = new[] { RomId } };
         var summary = new StringBuilder(rom.Message);
-        var language = values.TryGetValue(NativeConfig.LanguageId, out var l) ? l.GetString() ?? Translations.English : Translations.English;
-        if (language != Translations.English && !Translations.Installed(Path.Combine(folder, LanguagesFolder), r.GetString()).ContainsKey(language))
-            summary.Append(' ').Append(Translations.NameOf(language)).Append(" needs its patch (Language page); the game plays in English until then.");
+        summary.Append(PlaySummary(values));
         if (GbaSummary(values) is { } gba) summary.Append(' ').Append(gba);
         if (readProblem is not null) summary.Append(' ').Append(readProblem);
         return new(true, summary.ToString());
@@ -338,7 +342,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
                     ? $"Patch in place ({file}). A rewritten story, with new names for people, places and spells. Uses your normal English saves."
                     : $"Patch in place ({file}). Keeps its own saves.", entry.Credit, KeepsAchievements: false)
                 : new LanguageInfo(entry.Code, entry.Name, false, entry.Code == Translations.DefinitiveScript
-                    ? "A rewritten story by fans. Add your Breath of Fire Definitive Edition 4.1 .ips with Add translation patch below; only its text is used."
+                    ? "A rewritten story by fans. Add your Breath of Fire Definitive Edition 4.1 .ips with Add translation patch below, or use the Definitive Edition page, which sets up everything at once."
                     : "Add the .ips you downloaded with Add translation patch below.", entry.Credit, KeepsAchievements: false)))
             .ToList();
     }
@@ -373,15 +377,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         return rom.Kind == RomCheck.Kind.Usa ? new("Breath of Fire", RomCheck.RetroAchievementsGameId, rom.Identity!.Md5) : null;
     }
 
-    /// <summary>A translation turns achievements off (the game does the same, src/bof_lang.c); a music pack does not.</summary>
-    public string? BlockedReason(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
-    {
-        var language = values.TryGetValue(NativeConfig.LanguageId, out var l) ? l.GetString() ?? Translations.English : Translations.English;
-        return language == Translations.English ? null
-            : language == Translations.DefinitiveScript
-            ? "Achievements need the original English script; the Definitive Edition script turns RetroAchievements off for the session. Choose English on the Language page to earn achievements."
-            : $"Achievements need the English game; playing in {Translations.NameOf(language)} turns RetroAchievements off for the session. Choose English on the Language page to earn achievements.";
-    }
+    /// <summary>A translation, the Definitive script, the randomizer and Archipelago turn achievements off, as in the game; nothing else does.</summary>
+    public string? BlockedReason(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) => Conflicts.AchievementsBlocked(values);
 
     // ---------------------------------------------------------------- controllers
 

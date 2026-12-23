@@ -46,12 +46,16 @@ token file the game never contacts RetroAchievements, whatever `config.ini` says
 ## What keeps it on and what turns it off
 
 The defaults (English, the game's own music or a music pack, every display, sound
-and controller setting) keep achievements working. Only a translation turns them off.
+and controller setting) keep achievements working. A translation, the Definitive Edition's rewritten story, the
+randomizer and Archipelago turn them off.
 
 | Setting | Achievements | Why |
 |---|---|---|
 | Language: English | on | The set was written for the English game |
 | Language: any translation | **off** for the session | A translation changes the text in memory the set was not written for; the game says `Achievements need the English game (playing in …)` |
+| Definitive Edition: rewritten story | **off** for the session | It replaces the text, as a translation does |
+| Definitive Edition: everything else | on | |
+| Randomizer or Archipelago | **off** for the session | The items are not where the set expects them |
 | Music pack (MSU-1) | on | Only the music changes; story, items and party memory follow the same rules, and the song numbers in memory stay the real ones ([MUSIC.md](MUSIC.md)) |
 | Use original music | on | The game's own music |
 | Display, sound, run-ahead, controller | on | Only the picture, sound or input changes |
@@ -78,8 +82,8 @@ sends `BreathOfFireCompanion` instead. A build made with
 - RetroAchievements' own `gameid` lookup maps the USA ROM's MD5 to game 449.
 - The launcher and the game read and write the same token file in the same format
   (user name, then token).
-- A translation blocks achievements in the game (`src/bof_lang.c`) and in the
-  launcher (`BlockedReason`), and nothing else does.
+- What blocks achievements in the game (`src/bof_lang.c`, `src/bof_rando.c`, `src/bof_ap.c`) blocks them in the launcher
+  too (`launcher/Conflicts.cs`), with the reason shown.
 - With a music pack, the full test route passes its checkpoints and the song numbers
   in memory are the real ones.
 - A live session on default settings (English, no music pack, no `config.ini`):
