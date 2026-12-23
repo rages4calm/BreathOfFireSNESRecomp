@@ -27,6 +27,9 @@ public final class TouchLayoutTest {
         check(TouchLayout.direction(3, 3, 10, TouchLayout.UP) == 0, "dead zone");
         check(TouchLayout.direction(50, 55, 10, TouchLayout.RIGHT) == TouchLayout.RIGHT && TouchLayout.direction(50, 80, 10, TouchLayout.RIGHT) == TouchLayout.DOWN, "resistance at the border");
         check(!TouchLayout.shownIn(TouchLayout.X, TouchLayout.BATTLE) && TouchLayout.shownIn(TouchLayout.X, TouchLayout.UNKNOWN), "buttons per screen");
+        check(TouchLayout.bits(TouchLayout.MAP, TouchLayout.UNKNOWN) == TouchLayout.SNES_START && TouchLayout.bits(TouchLayout.MAP, TouchLayout.FIELD) == TouchLayout.SNES_SELECT, "START on the title, Map in the field");
+        final TouchLayout.Item map = t.items[TouchLayout.MAP]; t.place(1, 0, 0, 915, 412); map.hidden = true;
+        check(t.hit(map.cx, map.cy, TouchLayout.UNKNOWN) == map && t.hit(map.cx, map.cy, TouchLayout.FIELD) != map, "a hidden Map button still gives START on the title");
         System.out.println("TouchLayout: " + checks + " checks passed");
     }
 }

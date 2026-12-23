@@ -112,21 +112,25 @@ final class TouchLayout {
         }
     }
 
+    /** A player may hide the Map button, but never START: without it the title cannot be left. */
+    static boolean visible(Item i, int state) { return (!i.hidden || i.id == MAP && state == UNKNOWN) && shownIn(i.id, state); }
+
     static String label(int id, int state) {
         switch (id) {
             case A: return state == DIALOGUE ? "Next" : state == FIELD ? "Talk" : state == UNKNOWN ? "OK" : "Select";
             case B: return state == FIELD ? "Run" : "Back";
             case X: return "Menu";
             case Y: return "Action";
-            case MAP: return "Map";
+            case MAP: return state == UNKNOWN ? "START" : "Map";
             default: return "";
         }
     }
 
-    static int bits(int id) {
+    /** The title and the opening take Start and nothing else; Select has no use there. */
+    static int bits(int id, int state) {
         switch (id) {
             case A: return SNES_A; case B: return SNES_B; case X: return SNES_X; case Y: return SNES_Y;
-            case L: return SNES_L; case R: return SNES_R; case MAP: return SNES_SELECT; default: return 0;
+            case L: return SNES_L; case R: return SNES_R; case MAP: return state == UNKNOWN ? SNES_START : SNES_SELECT; default: return 0;
         }
     }
 
@@ -137,7 +141,7 @@ final class TouchLayout {
         Item best = null; float bestD = Float.MAX_VALUE;
         final float reach = 12 * density, min = 24 * density;
         for (Item i : items) {
-            if (i.id == PAD || i.hidden || !shownIn(i.id, state)) continue;
+            if (i.id == PAD || !visible(i, state)) continue;
             final float dx = Math.abs(px - i.cx), dy = Math.abs(py - i.cy);
             if (dx > Math.max(min, i.hw + reach) || dy > Math.max(min, i.hh + reach)) continue;
             final float nx = dx / i.hw, ny = dy / i.hh, d = nx * nx + ny * ny;

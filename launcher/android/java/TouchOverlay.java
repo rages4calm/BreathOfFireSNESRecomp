@@ -229,6 +229,7 @@ final class TouchOverlay extends View {
 
     private void pressed(TouchLayout.Item i, boolean down) {
         held[i.id] = down;
+        if (down && i.id == TouchLayout.MAP) mapBits = TouchLayout.bits(i.id, state);
         if (down) { pressedAt[i.id] = SystemClock.uptimeMillis(); press[i.id] = 1; tick(HapticFeedbackConstants.VIRTUAL_KEY, LIGHT); }
         if (i.id == TouchLayout.FAST) {
             // tap = keep it on, hold = only while held
@@ -247,7 +248,7 @@ final class TouchOverlay extends View {
         for (int i = 0; i < TouchLayout.COUNT; i++) {
             final boolean brief = !held[i] && now - pressedAt[i] < MIN_PRESS_MS;
             lingering |= brief;
-            if (held[i] || brief) b |= TouchLayout.bits(i);
+            if (held[i] || brief) b |= i == TouchLayout.MAP ? mapBits : TouchLayout.bits(i, state);
         }
         if (lingering) { removeCallbacks(late); postDelayed(late, MIN_PRESS_MS); }
         if (running) b |= TouchLayout.SNES_B;
@@ -257,6 +258,7 @@ final class TouchOverlay extends View {
         if (b != sent && ready) { sent = b; GameActivity.nativeButtons(b); }
     }
     private long startUntil;
+    private int mapBits;          // Start or Select, as it was when the finger went down
 
     void releaseAll() {
         for (int i = 0; i < fingers.size(); i++) if (fingers.valueAt(i).picture) pointer(fingers.valueAt(i), MotionEvent.ACTION_UP, 0);
@@ -420,16 +422,17 @@ final class TouchOverlay extends View {
         boolean busy = false;
         final boolean portrait = layout.form == TouchLayout.PORTRAIT;
         if (portrait) drawDeck(c);
-        final boolean idle = fade && !portrait && fingers.size() == 0 && now - lastTouch > 4000 && !editing && !panel;
+        final boolean idle = fade && !portrait && fingers.size() == 0 && now - lastTouch > 4000 && !editing && !panel
+                && state != TouchLayout.UNKNOWN;        // START must be easy to see
         final float target = controller && !editing ? 0 : idle ? 0.3f : 1;
         final float was = presence;
         presence = toward(presence, target, ms / (target > presence ? 80 : controller ? 200 : 400));
         busy |= was != presence;
-        if (!idle && fade && !portrait && fingers.size() == 0 && target == 1) postInvalidateDelayed(Math.max(16, 4001 - (now - lastTouch)));
+        if (!idle && fade && !portrait && state != TouchLayout.UNKNOWN && fingers.size() == 0 && target == 1) postInvalidateDelayed(Math.max(16, 4001 - (now - lastTouch)));
         final float base = presence * (portrait || contrast || editing ? 1 : opacity);
         if (presence > 0.01f) {
             for (TouchLayout.Item i : layout.items) {
-                final float want = editing ? 1 : i.hidden || !TouchLayout.shownIn(i.id, state) ? 0 : 1, before = shown[i.id];
+                final float want = editing || TouchLayout.visible(i, state) ? 1 : 0, before = shown[i.id];
                 shown[i.id] = toward(shown[i.id], want, ms / 140); busy |= before != shown[i.id];
                 final boolean lit = held[i.id] || i.id == TouchLayout.FAST && turbo;
                 final float pb = press[i.id];
@@ -482,11 +485,11 @@ final class TouchOverlay extends View {
 
     private void drawButton(Canvas c, TouchLayout.Item i, float a, float p) {
         final float k = 1 - 0.06f * p, hw = i.hw * k, hh = i.hh * k;
-        drawTile(c, i.cx, i.cy, hw, hh, i.id == TouchLayout.A ? RED : i.id == TouchLayout.SYSTEM ? NAVY : BLUE, a, p);
-        final boolean face = TouchLayout.isFace(i.id);
+        final boolean start = i.id == TouchLayout.MAP && state == TouchLayout.UNKNOWN, face = TouchLayout.isFace(i.id);
+        drawTile(c, i.cx, i.cy, hw, hh, i.id == TouchLayout.A || start ? RED : i.id == TouchLayout.SYSTEM ? NAVY : BLUE, a, p);
         final String letters = i.id == TouchLayout.A ? "A" : i.id == TouchLayout.B ? "B" : i.id == TouchLayout.X ? "X" : i.id == TouchLayout.Y ? "Y"
-                : i.id == TouchLayout.L ? "L" : i.id == TouchLayout.R ? "R" : i.id == TouchLayout.MAP ? "SELECT" : null;
-        if (labels == LABEL_SNES && letters != null) {
+                : i.id == TouchLayout.L ? "L" : i.id == TouchLayout.R ? "R" : i.id == TouchLayout.MAP ? start ? "START" : "SELECT" : null;
+        if ((labels == LABEL_SNES || start) && letters != null) {
             text.setTextSize(Math.min(hh * 0.9f, hw * (letters.length() > 1 ? 0.42f : 0.9f))); text.setColor(alpha(WHITE, a));
             c.drawText(letters, i.cx, i.cy - (text.ascent() + text.descent()) / 2, text); return;
         }
