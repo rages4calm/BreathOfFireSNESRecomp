@@ -31,7 +31,7 @@
 #include "desktop/host_api.h"
 
 enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5 };
-enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200 };
+enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400 };
 enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdCount };
 
 static _Atomic uint32_t s_state;
@@ -76,6 +76,7 @@ void BofTouchAfterFrame(void)
         else if (g_ram[0x0101] == 2) s = kField;
     }
     if (SDL_HasGamepad()) s |= kController;
+    if (snes_rewind_enabled()) s |= kRewind;   /* off: the pause panel leaves its Rewind row out */
     atomic_store(&s_state, s | kReady);
     /* The engine buffers the log; Android ends an app without warning, so write it out once a second. */
     static unsigned frames;

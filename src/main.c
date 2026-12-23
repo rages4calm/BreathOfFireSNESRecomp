@@ -254,6 +254,8 @@ static const SnesDesktopHostGame kGameHost = {
     .prepare_frame       = BofWidePrepareFrame,
     .after_config        = BofAfterConfig,
     .settings_menu       = 1,
+    /* config.ini [Rewind] (the launcher's Rewind switch) is only read for a game that says so. */
+    .rewind_settings     = 1,
     /* Mouse in the game's own menus (src/bof_mouse.c): pointer events in, d-pad presses out. */
     .handle_event        = BofHandleEvent,
     .title_inputs        = BofTitleInputs,

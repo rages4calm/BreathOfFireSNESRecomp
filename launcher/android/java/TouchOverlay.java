@@ -53,6 +53,7 @@ final class TouchOverlay extends View {
     private final Runnable late = this::send;
     private int sent, padDir, state, tapButtons;
     private boolean ready, running, controller, turbo, turboHeld;
+    private boolean rewind;   // the launcher's Rewind switch is on
     private float padCx, padCy, knobX, knobY, padFade, runGlow, presence = 1;
     private long lastTouch, lastDraw, tapUntil;
 
@@ -278,6 +279,7 @@ final class TouchOverlay extends View {
             try { s = GameActivity.nativeState(); } catch (UnsatisfiedLinkError ignored) { }
             final boolean now = (s & 0x200) != 0;
             if (now && !ready) { ready = true; sent = -1; send(); }
+            rewind = (s & 0x400) != 0;
             if ((s & 0x100) == 0) { if (controller) { controller = false; invalidate(); } }
             final int next = s & 0xFF;
             if (next != state) {
@@ -328,7 +330,7 @@ final class TouchOverlay extends View {
             row("Resume", null, this::closePanel, true);
             row("Settings", null, () -> command(CMD_SETTINGS));
             row("Save states", null, () -> command(CMD_STATES));
-            row("Rewind", null, () -> command(CMD_REWIND));
+            if (rewind) row("Rewind", null, () -> command(CMD_REWIND));   // switched off in the launcher: no dead row
             row("Start button", null, () -> { closePanel(); startUntil = SystemClock.uptimeMillis() + 120; send(); });
             row("Touch controls", null, () -> { options = true; buildPanel(); invalidate(); });
             row("Move buttons", null, this::startEditing);
