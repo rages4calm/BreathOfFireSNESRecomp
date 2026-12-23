@@ -32,6 +32,25 @@ public sealed partial class GameAdapter
     private const string StatesKey = "SaveStateMenuPad", StatesDefault = "2040", StatesOff = "-1";
     private const string FieldGuidePad = "bof.pad.fieldguide", FieldGuideKey = "Action1Pad";
 
+    /// <summary>A handheld's back buttons, Android only: SDL has no name for them, so the game's Android screen reads them
+    /// itself (GameActivity.java, src/bof_touch.c). config.ini [Controller] holds one command for each.</summary>
+    private const string BackSection = "Controller";
+    private static readonly (PhysicalControl Control, string Key)[] BackButtons = { (PhysicalControl.LeftPaddle1, "BackButtonLeft"), (PhysicalControl.RightPaddle1, "BackButtonRight") };
+    private static bool IsRear(PhysicalControl? control) => control is PhysicalControl.LeftPaddle1 or PhysicalControl.RightPaddle1 or PhysicalControl.LeftPaddle2 or PhysicalControl.RightPaddle2;
+    /// <summary>Whether this system's game can use back buttons. Settable for the tests, which run on a computer.</summary>
+    internal bool ReadsBackButtons { get; set; } = HostPlatform.Mobile;
+
+    /// <summary>Refuses a back button where the game would ignore it, before anything is written.</summary>
+    private void CheckBackButtons(ControllerProfile profile)
+    {
+        foreach (var action in Actions)
+            foreach (var binding in profile.BindingsFor(action.Id).Where(b => IsRear(b.Control) || IsRear(b.Modifier)))
+                if (!ReadsBackButtons || binding.Modifier is not null || BackButtons.All(b => b.Control != binding.Control) || Shortcuts.All(s => s.Id != action.Id))
+                    throw new InvalidOperationException(ReadsBackButtons
+                        ? $"{action.Label} cannot use that back button. A back button works on its own for Fast-forward, Rewind, In-game settings or the Save-state menu."
+                        : $"{action.Label} cannot use {PhysicalControls.PositionName(IsRear(binding.Control) ? binding.Control : binding.Modifier!.Value)}. Pick another button.");
+    }
+
     private static IEnumerable<InputActionDefinition> ShortcutActions => Shortcuts
         .Select(s => new InputActionDefinition(s.Id, s.Label, "Shortcuts", s.Default is { } pad ? new[] { pad } : Array.Empty<PadBinding>(), AllowChord: true, MaximumBindings: 1))
         .Append(new(FieldGuidePad, "Field Guide", "Shortcuts", Array.Empty<PadBinding>(), MaximumBindings: 1));
@@ -50,6 +69,8 @@ public sealed partial class GameAdapter
             if (mapped.Length > 0 && !mapped.Equals("None", StringComparison.OrdinalIgnoreCase)) binding = SnesRecompGamepadMap.ParseBinding(mapped);
             else if (shortcut.Gesture is not null) binding = ReadGesture(StripComment(document.Get("Controller", shortcut.Gesture) ?? ""), shortcut, profile);
             else if (shortcut.Command == "SaveStateMenu" && StripComment(document.Get("Controller", StatesKey) ?? "") != StatesOff) binding = shortcut.Default;
+            foreach (var (rear, key) in BackButtons)
+                if (StripComment(document.Get(BackSection, key) ?? "").Equals(shortcut.Command, StringComparison.OrdinalIgnoreCase)) binding = new(rear);
             profile.Bindings[shortcut.Id] = binding is null ? new() : new() { binding.ToString() };
         }
         var code = int.TryParse(StripComment(document.Get("Controller", FieldGuideKey) ?? ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : 0;
@@ -70,17 +91,20 @@ public sealed partial class GameAdapter
 
     private static void WriteShortcuts(IniDocument document, ControllerProfile profile, bool shoulderAsLb)
     {
+        foreach (var (_, key) in BackButtons) document.Remove(BackSection, key);
         foreach (var shortcut in Shortcuts)
         {
             var binding = profile.BindingsFor(shortcut.Id).FirstOrDefault();
             var states = shortcut.Command == "SaveStateMenu";
             var builtIn = shortcut.Default is not null && binding == shortcut.Default && (states || GestureFits(shortcut, profile));
-            if (binding is not null && !builtIn)
+            var rear = binding is null ? null : BackButtons.FirstOrDefault(b => b.Control == binding.Control).Key;
+            if (rear is not null) document.Set(BackSection, rear, shortcut.Command);
+            else if (binding is not null && !builtIn)
                 foreach (var control in new[] { binding.Control, binding.Modifier ?? binding.Control })
                     if (!SnesRecompGamepadMap.Supports(control))
                         throw new InvalidOperationException($"{shortcut.Label} cannot use {PhysicalControls.PositionName(control)}. Pick a face button, the D-pad, a shoulder button, a trigger, a stick click, Select, Start or Guide.");
             // No line at all when it is not used: the host has no word for "no button" and would log it as unknown.
-            if (binding is null || builtIn) document.Remove("GamepadMap", shortcut.Command);
+            if (binding is null || builtIn || rear is not null) document.Remove("GamepadMap", shortcut.Command);
             else document.Set("GamepadMap", shortcut.Command, SnesRecompGamepadMap.Format(binding, shoulderAsLb));
             if (shortcut.Gesture is not null) document.Set("Controller", shortcut.Gesture, builtIn ? shortcut.GestureDefault! : "none");
             if (states) document.Set("Controller", StatesKey, builtIn ? StatesDefault : StatesOff);

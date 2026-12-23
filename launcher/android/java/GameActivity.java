@@ -20,6 +20,7 @@ public final class GameActivity extends SDLActivity {
     static native void nativeButtons(int buttons);
     static native void nativeCommand(int which, boolean down);
     static native int nativeState();
+    static native int nativeBackButton(int which);
     static native void nativeStop();
     static native void nativePause(boolean paused);
 
@@ -77,7 +78,34 @@ public final class GameActivity extends SDLActivity {
 
     @Override public void onBackPressed() { back(); }
 
+    private final int[] backHeld = {-1, -1};     // the command each back button is holding down
+
+    /** A handheld's back buttons (reported as C and Z, which SDL has no name for): one shortcut each, chosen in the Companion. */
+    private boolean backButton(KeyEvent e) {
+        final int which = e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_C ? 0 : e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_Z ? 1 : -1;
+        if (which < 0 || mBrokenLibraries) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() > 0 || backHeld[which] >= 0) return true;
+            final int command = nativeBackButton(which);
+            if (command < 0) return false;
+            if (overlay != null) { overlay.controllerUsed(); overlay.closePanel(); }
+            backHeld[which] = command;
+            nativeCommand(command, true);
+            return true;
+        }
+        if (e.getAction() != KeyEvent.ACTION_UP || backHeld[which] < 0) return false;
+        releaseBackButton(which);
+        return true;
+    }
+
+    private void releaseBackButton(int which) {
+        final int command = backHeld[which];
+        backHeld[which] = -1;
+        if (command >= 0) nativeCommand(command, false);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (backButton(e)) return true;
         final InputDevice d = e.getDevice();
         final boolean pad = KeyEvent.isGamepadButton(e.getKeyCode()) ||
                 d != null && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
@@ -91,7 +119,9 @@ public final class GameActivity extends SDLActivity {
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (focused) immersive(); else if (overlay != null) overlay.releaseAll();
+        if (focused) { immersive(); return; }
+        if (overlay != null) overlay.releaseAll();
+        releaseBackButton(0); releaseBackButton(1);
     }
 
     @Override protected void onPause() { if (overlay != null) overlay.releaseAll(); super.onPause(); }

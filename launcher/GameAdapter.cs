@@ -455,6 +455,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var folder = CurrentFolder(profile);
         if (!HoldsGame(folder)) throw new InvalidOperationException($"There is no {GameProcess.ExeName} in {folder}. Set the Game folder first.");
         if (GameProcess.IsRunning(folder)) throw new InvalidOperationException("Close the game before changing controller buttons here. The game saves its own settings when it closes, which would undo these.");
+        CheckBackButtons(configuration.DefaultProfile);
         var store = new NativeFileStore(Path.Combine(folder, NativeConfig.ConfigFile));
         var (bytes, revision) = store.Read();
         if (bytes is null) bytes = NativeConfig.DefaultConfig(folder);

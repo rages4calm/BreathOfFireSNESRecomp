@@ -18,6 +18,8 @@
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
+#include <strings.h>
 
 #include "common_rtl.h"
 #include "config.h"
@@ -36,6 +38,31 @@ enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdCount };
 
 static _Atomic uint32_t s_state;
 static _Atomic int s_key[kCmdCount];   /* SDL keycode, 0 = the player unbound it */
+
+/* Back buttons of a handheld (KEYCODE_BUTTON_C and _Z), which SDL gives no gamepad name: config.ini [Controller]
+ * BackButtonLeft / BackButtonRight = a host command, written by the Companion. A command index + 1; 0 = the button does nothing. */
+static _Atomic int s_back[2];
+
+static void read_back_buttons(void)
+{
+    static const char *const keys[2] = { "BackButtonLeft", "BackButtonRight" };
+    static const char *const words[kCmdCount] = { "SettingsMenu", "Turbo", "Rewind", "SaveStateMenu" };
+    FILE *f = fopen(snesrecomp_desktop_config_path(), "r");
+    if (!f) return;
+    char line[512], key[32], word[32];
+    int here = 0;
+    while (fgets(line, sizeof line, f)) {
+        const char *p = line + strspn(line, " \t");
+        if (*p == '[') { here = !strncasecmp(p, "[Controller]", 12); continue; }
+        if (!here || sscanf(p, "%31[A-Za-z] = %31[A-Za-z]", key, word) != 2) continue;
+        for (int b = 0; b < 2; b++) if (!strcasecmp(key, keys[b]))
+            for (int c = 0; c < kCmdCount; c++) if (!strcasecmp(word, words[c])) atomic_store(&s_back[b], c + 1);
+    }
+    fclose(f);
+    if (s_back[0] || s_back[1])
+        fprintf(stderr, "[bof_touch] back buttons: left=%s right=%s\n",
+                s_back[0] ? words[s_back[0] - 1] : "none", s_back[1] ? words[s_back[1] - 1] : "none");
+}
 
 /* The unmodified key config.ini binds to a command. FindCmdForSdlKey is the host's own lookup. */
 static int key_for(int cmd)
@@ -62,6 +89,7 @@ void BofTouchOnMachineReady(void)
 {
     static const int cmds[kCmdCount] = { kKeys_SettingsMenu, kKeys_Turbo, kKeys_Rewind, kKeys_SaveStateMenu };
     for (int i = 0; i < kCmdCount; i++) atomic_store(&s_key[i], key_for(cmds[i]));
+    read_back_buttons();
     SDL_AddEventWatch(on_app_event, NULL);
     atomic_store(&s_state, kReady);
 }
@@ -106,6 +134,13 @@ JAVA(void, nativeCommand)(JNIEnv *env, jclass cls, jint which, jboolean down)
     e.key.scancode = SDL_GetScancodeFromKey((SDL_Keycode)key, NULL);
     e.key.down = down;
     SDL_PushEvent(&e);
+}
+
+/* The command a back button is set to, as a nativeCommand index; -1 = none. */
+JAVA(jint, nativeBackButton)(JNIEnv *env, jclass cls, jint which)
+{
+    (void)env; (void)cls;
+    return which == 0 || which == 1 ? atomic_load(&s_back[which]) - 1 : -1;
 }
 
 /* While one of the host's own panels is open the game thread is inside its loop and publishes nothing, so ask here. */
