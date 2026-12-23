@@ -52,7 +52,7 @@ python -I - "$STAGE/BreathOfFireSNESRecomp" "$STAGE/libSDL3.so.0" <<'PY'
 import sys
 for path in sys.argv[1:]:
     data = open(path, "rb").read()
-    for lib in (b"libX11.so", b"libpulse.so", b"libasound.so", b"libwayland-client.so", b"libusb-1.0.so", b"libOpenGL.so.0"):
+    for lib in (b"libX11.so", b"libpulse.so", b"libasound.so", b"libwayland-client.so", b"libusb-1.0.so", b"libGLX.so.0"):     # libGLX: linked with libOpenGL.so.0, which SDL itself only tries
         if lib + b"\0" in data:
             sys.exit(f"{path} asks for {lib.decode()}, which players may not have")
 PY
