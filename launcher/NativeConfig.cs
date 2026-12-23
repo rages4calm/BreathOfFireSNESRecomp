@@ -93,7 +93,7 @@ public static class NativeConfig
         Hotkey("key.perf", "Show speed", "DisplayPerf", "F", "Shows the frame rate in the title bar."),
         Hotkey("key.renderer", "Switch renderer", "ToggleRenderer", "R", "Switches between the GPU and software renderers."),
         Bool(RetroAchievementsId, "RetroAchievements", "Use RetroAchievements", "General", "RetroAchievements", true,
-            "The game signs in with the saved token and awards Casual (softcore) achievements while you play. On unless you turn it off; without a sign-in it does nothing. Music packs keep it on; a translation turns it off for that session."),
+            "The game signs in with the saved token and awards Casual (softcore) achievements while you play. On unless you turn it off; without a sign-in it does nothing. Music packs keep it on. A translation, the Definitive Edition's rewritten story, the randomizer and Archipelago turn it off for that session."),
     };
 
     private static readonly OptionDefinition Language = new(LanguageId, "Language", "Language", OptionKind.Choice, OptionValue.From(Translations.English),
