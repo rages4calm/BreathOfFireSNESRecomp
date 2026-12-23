@@ -15,7 +15,7 @@ using Companion.Launcher.Updates;
 /// language.txt and music.txt (NativeConfig), the music folder (Music page), languages\*.ips (Language page),
 /// retroachievements.token and saves\.
 /// </summary>
-public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievementsGame, IControllerAwareGame, IGameSaves, IMusicPackGame, IJukeboxGame, ILanguageGame, IUpdatableGame, IGameTools, IGameVersion
+public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievementsGame, IControllerAwareGame, IGameSaves, IMusicPackGame, IJukeboxGame, ILanguageGame, IUpdatableGame, IGameTools, IGameVersion, IOptionAvailability
 {
     public const string GameId = "breath-of-fire";
     public const string FolderId = "game.folder", RomId = "rom.path";
@@ -106,6 +106,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
             SectionIntros = new Dictionary<string, string>
             {
                 [DefinitiveSection] = DefinitiveIntro,
+                ["Language"] = "The game plays one script at a time: the original English, the Definitive Edition's rewritten story, or a translation. All but the original need their own .ips file, added below, and turn RetroAchievements off.",
                 [ApSection] = "Play Breath of Fire in an Archipelago multiworld room with other players and games.\n"
                     + "Joining a room: fill in Server, Port, Slot name and Password, press Test connection, turn Archipelago On, then Play.\n"
                     + "Generating a room: press Install Breath of Fire into Archipelago and Save player YAML, then Generate in the Archipelago Launcher.\n"

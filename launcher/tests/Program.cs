@@ -595,6 +595,12 @@ try
         Check(Blocked(n, "rando.enabled") && Blocked(n, "rando.shops") && Blocked(n, "retroachievements.enabled") && !n.ContainsKey("ap.slot"), "Archipelago rules out the randomizer and achievements");
         n = With(all, ("rando.enabled", "on"));
         Check(!Blocked(n, "rando.enabled") && Blocked(n, "retroachievements.enabled") && Blocked(n, "rando.traps") && Noted(n, "play.de_balance"), "the randomizer rules out achievements; the balance keeps the rest");
+        {
+            var controller = new LauncherController(adapter);
+            controller.SetOption("ap.enabled", OptionValue.From("on"));
+            var seen = controller.CheckAvailability();
+            Check(seen.Options.ContainsKey("rando.enabled") && seen.Notes.ContainsKey("ap.enabled") && controller.AvailabilityError is null, "the launcher greys them out from the current values: " + controller.AvailabilityError);
+        }
         n = With(all, ("rando.preset", "custom"));
         Check(!n.ContainsKey("rando.traps"), "Custom frees its three rows");
         n = With(all, ("video.widescreen", "false"), ("video.shader", "assets/shaders/crt-soft.glslp"), ("video.smooth_motion", "on"), ("play.party_rotate", "on"), ("speedrun.timer", "both"));

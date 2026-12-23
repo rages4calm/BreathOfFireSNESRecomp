@@ -165,6 +165,21 @@ public sealed partial class GameAdapter
         };
     }
 
+    // ---------------------------------------------------------------- greyed-out settings (Conflicts has the rules)
+
+    public OptionAvailability CheckOptions(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
+    {
+        var files = InstalledFor(values);
+        var result = new OptionAvailability();
+        foreach (var (id, note) in Conflicts.For(values, files))
+            if (note.Blocks) result.Disable(id, note.Text); else result.Note(id, note.Text);
+        // A language without its patch stays in the list, greyed. The one that is chosen has its own note instead.
+        foreach (var entry in Translations.All)
+            if (!files.Languages.Contains(entry.Code) && Text(values, NativeConfig.LanguageId) != entry.Code)
+                result.DisableChoice(NativeConfig.LanguageId, entry.Code, "needs its .ips file");
+        return result;
+    }
+
     // ---------------------------------------------------------------- what the player has (for Conflicts)
 
     /// <summary>The Play page's lines about the language, the Definitive Edition and what they rule out ("" when all is the original).</summary>

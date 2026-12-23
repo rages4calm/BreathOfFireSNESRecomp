@@ -30,13 +30,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.17.1]" />
-    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.17.1]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.17.1]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.17.1]" />
-    <PackageReference Include="Companion.Launcher.Music" Version="[0.17.1]" />
-    <PackageReference Include="Companion.Launcher.Languages" Version="[0.17.1]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.17.1]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.Music" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.Languages" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.19.0]" />
     <PackageReference Include="Companion.Launcher.Android" Version="[$(KitAndroidVersion)]" />
     <PackageReference Include="Avalonia.Android" Version="12.1.4" />
   </ItemGroup>
