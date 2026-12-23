@@ -142,6 +142,7 @@ static int map_char(unsigned c)
     case '\'': return ':';   /* speaker labels: "Sara' No..." is drawn "Sara: No..." */
     case '%': return ',';
     case '(': case '$': return '"';   /* the opening and closing quotation marks */
+    case '*': case '+': return ' ';   /* drawn as music notes (the Definitive script's songs) */
     default: break;
     }
     if (c >= 0x20 && c < 0x7F) return (int)c;

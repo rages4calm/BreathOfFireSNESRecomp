@@ -486,6 +486,7 @@ try
     // ---- RetroAchievements: blocked by a translation only
     Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("fr") })!.Contains("Français"), "translation blocks achievements, by name");
     Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("en") }) is null, "English keeps achievements");
+    Check(adapter.BlockedReason(profile, new Dictionary<string, JsonElement> { [NativeConfig.LanguageId] = OptionValue.From("en-definitive") })!.Contains("Definitive Edition script"), "the Definitive script blocks achievements, by name");
     Check(adapter.CredentialStore(profile) is not null, "token store beside the game");
     if (haveRom)
     {
@@ -503,7 +504,7 @@ try
     try { Translations.ApplyIps(new byte[4], Encoding.ASCII.GetBytes("NOTAPATCH")); Check(false, "non-IPS refused"); }
     catch (InvalidDataException) { checks++; }
     var languages = adapter.Languages(profile);
-    Check(languages.Count == 6 && languages[0].Ready && languages.Skip(1).All(l => !l.Ready && !l.KeepsAchievements), "English ready; five translations need patches and turn achievements off");
+    Check(languages.Count == 7 && languages[0].Ready && languages.Skip(1).All(l => !l.Ready && !l.KeepsAchievements), "English ready; five translations and the Definitive script need patches and turn achievements off");
     if (haveRom)
     {
         try { LanguagePatches.Add(adapter, profile, junk); Check(false, "junk patch refused"); }
@@ -513,11 +514,11 @@ try
             var codes = new List<string>();
             foreach (var file in Directory.EnumerateFiles(patches, "*.ips").OrderBy(f => f))
                 codes.Add(LanguagePatches.Add(adapter, profile, file).Code);
-            Check(codes.Distinct().OrderBy(c => c, StringComparer.Ordinal).SequenceEqual(new[] { "es", "fr", "it", "it-b", "pt-BR" }), "the five patches identified (other releases of one may sit beside it): " + string.Join(",", codes));
-            Check(adapter.Languages(profile).All(l => l.Ready), "all six ready once their patches are in");
+            Check(codes.Distinct().OrderBy(c => c, StringComparer.Ordinal).SequenceEqual(new[] { "en-definitive", "es", "fr", "it", "it-b", "pt-BR" }), "the six patches identified (other releases of one may sit beside it): " + string.Join(",", codes));
+            Check(adapter.Languages(profile).All(l => l.Ready), "all seven ready once their patches are in");
             Check(!adapter.CheckReady(profile, adapter.ReadSettings(profile).Values).Summary.Contains("needs its patch"), "no missing-patch note");
         }
-        else skipped.Add("patch identification (set BOF_LANGUAGES to the folder holding the five .ips)");
+        else skipped.Add("patch identification (set BOF_LANGUAGES to the folder holding the six .ips)");
     }
 
     // ---- music: import a pack of silent tracks under foreign names

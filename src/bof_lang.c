@@ -13,6 +13,11 @@
  *
  * The language is picked by BOF_LANG, else by `language.txt` in the data folder (one code), else English.
  * An unknown, missing or refused language falls back to English with one line on stderr saying why.
+ *
+ * One choice is English too: the rewritten script of Breath of Fire Definitive Edition 4.1 (its text comes from the
+ * War of the Goddess hack), read from the player's own Definitive Edition patch in the same way. That patch changes
+ * the whole game, so only the text listed in kScriptTake is copied; everything else stays with the original or with
+ * the separate Definitive switches. See "The Definitive script" below.
  */
 #include "bof_lang.h"
 
@@ -22,6 +27,8 @@
 #include "program_sources.h"
 #include "program_module.h"
 #include "mod_operand.h"
+#include "mod_hook.h"
+#include "cpu_state.h"
 #include "common_rtl.h"
 #include "snes_settings_menu.h"
 #include "achievements/snes_ra.h"
@@ -54,6 +61,7 @@ typedef struct BofLanguage {
     /* Rebuild tables the translation moved through long addresses (not switchable operands) back where the
      * stock code reads them; NULL when none. `rom` is the loaded image, `image` the patched one. */
     void (*relocate)(uint8_t *rom, size_t rom_size, const uint8_t *image, size_t image_size);
+    int script;                /* the Definitive script: English letters and English saves; `install` copies its text */
 } BofLanguage;
 
 /* Immediate operands a translation may repoint, declared `mod_operand` in recomp/bank00/03/07.cfg so the
@@ -129,6 +137,101 @@ static void relocate_it(uint8_t *rom, size_t rom_size, const uint8_t *image, siz
     }
 }
 
+/* ---- The Definitive script -------------------------------------------------------------------------------
+ *
+ * The patch keeps the game's 0x700 message ids, letter codes, control codes and dictionary. It moves the messages to
+ * $B0:9500-$B4:9C9F and gives them a table of 24-bit pointers at $B0:8000 (3 bytes per id), so it rewrote the four
+ * routines that turn an id into an address. Those routines stay the original's here; a mod_hook at the end of each
+ * (BofScriptText1-4 below) puts the script's pointer in place of the one they read from $8E:F000.
+ *
+ * Its letters are the original's drawn thinner, plus icons and pairs of letters in one cell for long names, so the
+ * font ($A4), the letter-to-tile map ($81:8905) and the tile words that used the replaced cells come along. The
+ * field menu's picture labels (Spell, Swap...) are raw tiles at $8E:9200 that the patch uploads with its own code;
+ * here they go to $B5:8000 and the graphics table's entry for those labels ($A0:8000) points at them, which the
+ * original loader reads as an uncompressed block. */
+static const BofRange kScriptTake[] = {
+    { 0x08905, 0x08D05, "letter code to tile map ($81:8905)" },
+    { 0x0FB84, 0x0FC15, "gear kind labels" },
+    { 0x0FDC7, 0x0FDDE, "shop names" },
+    { 0x580C0, 0x58B90, "menus, status words, name entry, the opening and dream text ($8B:80C0)" },
+    { 0x5B700, 0x5B7F8, "battle action names" },
+    { 0x124A41, 0x126540, "font ($A4:CA41)" },
+    { 0x13FB0A, 0x13FBE8, "place names" },
+    { 0x180000, 0x1A1CA0, "message table and messages ($B0:8000-$B4:9C9F)" },
+};
+/* Names inside records whose other bytes are the game's rules: 8 bytes each, `count` of them `stride` apart. */
+static const struct { uint32_t off; int stride, count; } kScriptNames[] = {
+    { 0x09608, 0x30, 13 },     /* the heroes and guests ($81:9608) */
+    { 0x5900C, 17, 80 },       /* spells ($8B:900C) */
+    { 0x59706, 15, 9 }, { 0x5978D, 12, 5 }, { 0x597CC, 15, 3 },   /* dragon and fusion forms ($8B:9706) */
+};
+enum { kScriptIds = 0x700, kScriptTable = 0x180000,
+       kLabelsFrom = 0x71200, kLabelsTo = 0x1A8000, kLabelsBytes = 0x1000,   /* $8E:9200 -> $B5:8000 */
+       kLabelsEntry = 0x100000 };                                            /* $A0:8000, entry 0: address, length */
+
+static size_t install_script(uint8_t *rom, size_t rom_size, const uint8_t *image, size_t image_size)
+{
+    size_t taken = 0;
+    if (image_size < 0x200000 || rom_size < 0x200000) return 0;
+    for (size_t i = 0; i < sizeof kScriptTake / sizeof kScriptTake[0]; ++i) {
+        memcpy(rom + kScriptTake[i].off, image + kScriptTake[i].off, kScriptTake[i].end - kScriptTake[i].off);
+        taken += kScriptTake[i].end - kScriptTake[i].off;
+    }
+    for (size_t t = 0; t < sizeof kScriptNames / sizeof kScriptNames[0]; ++t)
+        for (int k = 0; k < kScriptNames[t].count; ++k, taken += 8)
+            memcpy(rom + kScriptNames[t].off + (size_t)(k * kScriptNames[t].stride),
+                   image + kScriptNames[t].off + (size_t)(k * kScriptNames[t].stride), 8);
+    static const uint8_t entry[5] = { 0x00, 0x80, 0xB5, 0x00, 0x10 };
+    memcpy(rom + kLabelsTo, image + kLabelsFrom, kLabelsBytes);
+    memcpy(rom + kLabelsEntry, entry, sizeof entry);
+    return taken + kLabelsBytes;
+}
+
+/* The script's 24-bit address of message `x2` / 2 (the routines hold the id doubled), 0 when there is none. */
+static uint32_t script_address(uint16_t x2)
+{
+    const uint32_t id = x2 >> 1;
+    if (id >= kScriptIds || !g_snes || !g_snes->cart || g_snes->cart->romSize < 0x200000) return 0;
+    const uint8_t *p = g_snes->cart->rom + kScriptTable + 3 * id;
+    return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16;
+}
+static void put24(CpuState *cpu, uint16_t at, uint32_t v)
+{
+    for (int i = 0; i < 3; ++i) cpu->ram[(uint16_t)(at + i)] = (uint8_t)(v >> (8 * i));
+}
+/* $80:B51E, the dialogue window: A = the address, $0F44 its bank, X = the id doubled. */
+uint32 BofScriptText1(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    const uint32_t a = script_address(cpu->X);
+    if (a) { cpu->A = (uint16_t)a; cpu->ram[0x0F44] = (uint8_t)(a >> 16); }
+    return 0;
+}
+/* $80:B5E7: the address and bank are in $0F42-$0F44. */
+uint32 BofScriptText2(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    const uint32_t a = script_address(cpu->X);
+    if (a) put24(cpu, 0x0F42, a);
+    return 0;
+}
+/* $80:BC07: in direct page $02-$04. */
+uint32 BofScriptText3(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    const uint32_t a = script_address(cpu->X);
+    if (a) put24(cpu, (uint16_t)(cpu->D + 0x02), a);
+    return 0;
+}
+/* $83:D5C0, messages in battle: A = the address, direct page $12 its bank. */
+uint32 BofScriptText4(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    const uint32_t a = script_address(cpu->X);
+    if (a) { cpu->A = (uint16_t)a; cpu->ram[(uint16_t)(cpu->D + 0x12)] = (uint8_t)(a >> 16); }
+    return 0;
+}
+
 static const BofLanguage kLanguages[] = {
     /* Hexagon v1.1 comes in three files that all give the same data. `BoFBR1.1.ips` (2001, the translators' own)
      * is made for a ROM with a copier header; `Breath of Fire (U) [T+Bra11_Hexagon].ips` is the same patch moved
@@ -150,6 +253,9 @@ static const BofLanguage kLanguages[] = {
     { "es", "Espanol", "Vegetal Translations, v1.3", 1,
       { "2e2fa9741e5e3bf1ef83817a01967962afb3a88fa935d08f0b30e6b824d103c4" },
       kSkipEs, (int)(sizeof kSkipEs / sizeof kSkipEs[0]), 0, NULL },
+    { "en-definitive", "English, Definitive script", "Breath of Fire Definitive Edition 4.1 (script from War of the Goddess)", 0,
+      { "850e3cb39a0e896c1bd9e0d79491d9a9e80b8fefdf9c4931cf94e0f1ff8692c3" },
+      NULL, 0, 0, NULL, 1 },
 };
 enum { kLanguageCount = (int)(sizeof kLanguages / sizeof kLanguages[0]) };
 
@@ -335,7 +441,21 @@ void BofLangApply(void)
     Cart *cart = g_snes->cart;
     size_t n = cart->romImageSize < size ? cart->romImageSize : size;
     size_t taken = 0;
-    for (size_t i = 0; i < n; ++i)
+    if (lang->script) {
+        taken = install_script(cart->rom, cart->romSize, image, size);
+        static const uint32_t kHooks[] = { 0x80B51E, 0x80B5E7, 0x80BC07, 0x83D5C0 };
+        int armed = taken != 0;
+        for (size_t i = 0; armed && i < sizeof kHooks / sizeof kHooks[0]; ++i)
+            armed = snes_mod_hook_arm(kHooks[i], true);
+        if (!armed) {   /* never half a script */
+            for (size_t i = 0; i < sizeof kHooks / sizeof kHooks[0]; ++i) snes_mod_hook_arm(kHooks[i], false);
+            memcpy(cart->rom, g_stock, g_stock_size < cart->romImageSize ? g_stock_size : cart->romImageSize);
+            free(image);
+            set_status("%s could not be loaded; playing with the original script", lang->name, NULL);
+            return;
+        }
+    }
+    for (size_t i = 0; !lang->script && i < n; ++i)
         if (cart->rom[i] != image[i] && !skipped(lang, i)) { cart->rom[i] = image[i]; ++taken; }
     /* The expansion: the loaded 1.5 MB image is already padded to 2 MB in memory (a mirror of $A0-$A7 that the
      * game never reads, since a real 2 MB cartridge has the translation there). */
@@ -344,7 +464,7 @@ void BofLangApply(void)
         taken += size - cart->romImageSize;
     }
     if (lang->relocate) lang->relocate(cart->rom, cart->romImageSize, image, size);
-    int operands = set_operands(image, size);
+    int operands = lang->script ? 0 : set_operands(image, size);
     fprintf(stderr, "[lang] operands set: %d\n", operands);
     free(image);
     snes_program_sources_apply(snes_program_module_active(), cart->rom, cart->romImageSize, "language");
@@ -355,7 +475,8 @@ void BofLangApply(void)
     set_status("%s (%s bytes of data)", lang->name, bytes);
 }
 
-const char *BofLangCode(void) { return g_active ? g_active->code : "en"; }
+const char *BofLangCode(void) { return g_active && !g_active->script ? g_active->code : "en"; }
+int BofLangScript(void) { return g_active && g_active->script; }
 const char *BofLangStatus(void) { return g_status; }
 
 /* ---- After the machine exists (host hook on_machine_ready) ---------------------------------------------- */
@@ -373,7 +494,7 @@ static int choice_of(const char *code)
     return 0;
 }
 static int lang_get(void *ud) { (void)ud; char buf[32]; return choice_of(wanted_code(buf, sizeof buf)); }
-static int lang_running(void *ud) { (void)ud; return choice_of(BofLangCode()); }
+static int lang_running(void *ud) { (void)ud; return g_active ? choice_of(g_active->code) : 0; }
 static void lang_set(void *ud, int value)
 {
     (void)ud;
@@ -389,7 +510,10 @@ void BofLangOnMachineReady(void)
 {
     /* Saves: a translation stores names and text in its own letter codes, so each language keeps its own
      * battery save and save states (saves/<code>/). English stays in saves/ as before. */
-    if (g_active) {
+    if (g_active && g_active->script) {
+        /* The same letters and the same save as the original English game, so it shares its saves. */
+        SnesRa_SetBlocked("Achievements need the original English script");
+    } else if (g_active) {
         char root[64];
         snprintf(root, sizeof root, "saves/%s", g_active->code);
         MkDir("saves");
@@ -424,6 +548,6 @@ void BofLangOnMachineReady(void)
     it.set = lang_set;
     it.running = lang_running;
     it.restart = 1;
-    it.help = "Needs its .ips in the languages folder. Own saves per language.";
+    it.help = "Needs its .ips in the languages folder. Translations have their own saves.";
     snes_settings_menu_add(&it);
 }

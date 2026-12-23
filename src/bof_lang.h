@@ -13,8 +13,10 @@ void BofLangOnRomLoaded(const uint8_t *rom, size_t size);
 void BofLangApply(void);
 /* Per-language saves, the achievements block and the in-game LANGUAGE row (host hook on_machine_ready). */
 void BofLangOnMachineReady(void);
-/* "en", or the active language's code. */
+/* "en", or the active language's code. The Definitive script is English: "en". */
 const char *BofLangCode(void);
+/* 1 while the Definitive Edition's rewritten English script is in use. */
+int BofLangScript(void);
 /* One line for the player: the language in use, or why the wanted one is not. */
 const char *BofLangStatus(void);
 

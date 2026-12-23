@@ -334,8 +334,12 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var installed = Translations.Installed(Path.Combine(CurrentFolder(profile), LanguagesFolder), CurrentRom(profile));
         return new[] { new LanguageInfo(Translations.English, "English", true, "The game's own language.") }
             .Concat(Translations.All.Select(entry => installed.TryGetValue(entry.Code, out var file)
-                ? new LanguageInfo(entry.Code, entry.Name, true, $"Patch in place ({file}). Keeps its own saves.", entry.Credit, KeepsAchievements: false)
-                : new LanguageInfo(entry.Code, entry.Name, false, "Add the .ips you downloaded with Add translation patch below.", entry.Credit, KeepsAchievements: false)))
+                ? new LanguageInfo(entry.Code, entry.Name, true, entry.Code == Translations.DefinitiveScript
+                    ? $"Patch in place ({file}). A rewritten story, with new names for people, places and spells. Uses your normal English saves."
+                    : $"Patch in place ({file}). Keeps its own saves.", entry.Credit, KeepsAchievements: false)
+                : new LanguageInfo(entry.Code, entry.Name, false, entry.Code == Translations.DefinitiveScript
+                    ? "A rewritten story by fans. Add your Breath of Fire Definitive Edition 4.1 .ips with Add translation patch below; only its text is used."
+                    : "Add the .ips you downloaded with Add translation patch below.", entry.Credit, KeepsAchievements: false)))
             .ToList();
     }
 
@@ -374,6 +378,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
     {
         var language = values.TryGetValue(NativeConfig.LanguageId, out var l) ? l.GetString() ?? Translations.English : Translations.English;
         return language == Translations.English ? null
+            : language == Translations.DefinitiveScript
+            ? "Achievements need the original English script; the Definitive Edition script turns RetroAchievements off for the session. Choose English on the Language page to earn achievements."
             : $"Achievements need the English game; playing in {Translations.NameOf(language)} turns RetroAchievements off for the session. Choose English on the Language page to earn achievements.";
     }
 

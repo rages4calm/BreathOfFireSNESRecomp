@@ -576,7 +576,8 @@ static void apply_names(void) { BofRomEditRequest(); }
 /* The names as the switch wants them, written into the edit's copy of the image (src/bof_romedit.c). */
 void BofDefxFillNames(uint8_t *image, size_t size)
 {
-    const int want = s_opt[kNames].value == 1 && !strcmp(BofLangCode(), "en");
+    /* The Definitive script calls everything by its Definitive name, so it always brings them. */
+    const int want = (s_opt[kNames].value == 1 || BofLangScript()) && !strcmp(BofLangCode(), "en");
     if (!s_name_saved) {   /* the first fill sees the player's image: keep its names to put back */
         for (int i = 0; i < kBofDeNameCount && i < kMaxNames; i++) {
             const uint32_t o = ((kBofDeNames[i].pc24 >> 16) & 0x7F) * 0x8000u + (kBofDeNames[i].pc24 & 0x7FFF);
@@ -773,7 +774,7 @@ static uint32_t s_story_rec;   /* a story-text name being printed from its Defin
 
 uint32 BofDefxNameGlyph(CpuState *cpu, uint32 pc24)
 {
-    if (!s_name_on) return 0;
+    if (!s_name_on || BofLangScript()) return 0;   /* the Definitive script's lines were written for these names */
     const uint16 d = cpu->D;
     const uint32 p = cpu->ram[(uint16)(d + 0x18)] | cpu->ram[(uint16)(d + 0x19)] << 8 | (uint32)cpu->ram[(uint16)(d + 0x1A)] << 16;
     if (s_story_rec && p >= s_story_rec && p < s_story_rec + 8) return 0;   /* already measured: print it whole */
