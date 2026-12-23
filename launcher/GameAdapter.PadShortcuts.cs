@@ -32,10 +32,10 @@ public sealed partial class GameAdapter
     private const string StatesKey = "SaveStateMenuPad", StatesDefault = "2040", StatesOff = "-1";
     private const string FieldGuidePad = "bof.pad.fieldguide", FieldGuideKey = "Action1Pad";
 
-    /// <summary>A handheld's back buttons, Android only: SDL has no name for them, so the game's Android screen reads them
+    /// <summary>A handheld's back buttons, Android only (C and Z; which side each is on differs between handhelds): SDL has no name for them, so the game's Android screen reads them
     /// itself (GameActivity.java, src/bof_touch.c). config.ini [Controller] holds one command for each.</summary>
     private const string BackSection = "Controller";
-    private static readonly (PhysicalControl Control, string Key)[] BackButtons = { (PhysicalControl.LeftPaddle1, "BackButtonLeft"), (PhysicalControl.RightPaddle1, "BackButtonRight") };
+    private static readonly (PhysicalControl Control, string Key)[] BackButtons = { (PhysicalControl.LeftPaddle1, "ExtraButtonC"), (PhysicalControl.RightPaddle1, "ExtraButtonZ") };
     private static bool IsRear(PhysicalControl? control) => control is PhysicalControl.LeftPaddle1 or PhysicalControl.RightPaddle1 or PhysicalControl.LeftPaddle2 or PhysicalControl.RightPaddle2;
     /// <summary>Whether this system's game can use back buttons. Settable for the tests, which run on a computer.</summary>
     internal bool ReadsBackButtons { get; set; } = HostPlatform.Mobile;
@@ -47,7 +47,7 @@ public sealed partial class GameAdapter
             foreach (var binding in profile.BindingsFor(action.Id).Where(b => IsRear(b.Control) || IsRear(b.Modifier)))
                 if (!ReadsBackButtons || binding.Modifier is not null || BackButtons.All(b => b.Control != binding.Control) || Shortcuts.All(s => s.Id != action.Id))
                     throw new InvalidOperationException(ReadsBackButtons
-                        ? $"{action.Label} cannot use that back button. A back button works on its own for Fast-forward, Rewind, In-game settings or the Save-state menu."
+                        ? $"{action.Label} cannot use that extra button. Extra and back buttons work on their own, for Fast-forward, Rewind, In-game settings or the Save-state menu."
                         : $"{action.Label} cannot use {PhysicalControls.PositionName(IsRear(binding.Control) ? binding.Control : binding.Modifier!.Value)}. Pick another button.");
     }
 

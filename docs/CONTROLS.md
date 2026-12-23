@@ -31,13 +31,17 @@ Select, a shoulder button or a trigger, then press the other). The Field Guide t
 | Save-state menu | Select+R |
 | Field Guide | none; L2 is free |
 
-Close the game before you change them. Moving a shortcut also frees its old buttons. Rear buttons (paddles)
-cannot be used directly: give them another button's job in your controller's or handheld's own settings.
+Close the game before you change them. Moving a shortcut also frees its old buttons.
+
+**Back buttons on Android handhelds:** many handhelds send their two back buttons as extra buttons, which Android
+calls C and Z. Each can hold one shortcut on its own: Fast-forward, Rewind, In-game settings or the Save-state menu.
+Pick the shortcut on the **Controllers** page, then press the back button. They are shown as C and Z,
+because which side each one is on differs between handhelds. If nothing happens, your handheld sends something else: set the back button to act as L3 or R3 in the handheld's own settings, and pick that. On a computer,
+rear buttons (paddles) need the same: give them another button's job in the controller's own settings.
 
 **AYN Odin (Android):** the built-in controls work like any controller. If L2 and R2 do nothing in the game,
-look for the trigger mode in the Odin's own settings and choose analog, or both. To use the rear buttons M1 and
-M2, have the Odin's own key mapping turn them into a button the game reads, such as L3 or R3. We have not had an
-Odin to test on, so please report anything that does not work.
+look for the trigger mode in the Odin's own settings and choose analog, or both. On an Odin 3 the back buttons
+should show up as M1 and M2. We have not had an Odin to test on, so please report anything that does not work.
 
 ## Confirm button
 

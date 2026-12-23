@@ -710,19 +710,19 @@ try
     try { adapter.ExportToRuntime(profile, configuration); } catch (InvalidOperationException) { refused = true; }
     Check(refused && Line("Turbo") == "Turbo=R2", "a button the game cannot read is refused and nothing is written");
     // ---- back buttons of an Android handheld: one shortcut each, in keys the game's Android screen reads
-    string Rear(string key) => IniDocument.FromBytes(File.ReadAllBytes(Path.Combine(game, "config.ini"))).Get("Controller", "BackButton" + key) ?? "";
+    string Rear(string key) => IniDocument.FromBytes(File.ReadAllBytes(Path.Combine(game, "config.ini"))).Get("Controller", "ExtraButton" + key) ?? "";
     bool RearRefused() { try { adapter.ExportToRuntime(profile, configuration); return false; } catch (InvalidOperationException) { return true; } }
     adapter.ReadsBackButtons = true;
     Bind("bof.pad.settings", new(PhysicalControl.RightPaddle1));
     Save();
-    Check(Rear("Left") == "Turbo" && Rear("Right") == "SettingsMenu" && Line("Turbo") == "" && Line("SettingsMenu") == "" && Line("SettingsGesture") == "SettingsGesture=none" && Line("Rewind") == "Rewind=L2", "back buttons written for the Android game");
+    Check(Rear("C") == "Turbo" && Rear("Z") == "SettingsMenu" && Line("Turbo") == "" && Line("SettingsMenu") == "" && Line("SettingsGesture") == "SettingsGesture=none" && Line("Rewind") == "Rewind=L2", "back buttons written for the Android game");
     Check(Bound("bof.pad.turbo") == new PadBinding(PhysicalControl.LeftPaddle1).ToString() && Bound("bof.pad.settings") == new PadBinding(PhysicalControl.RightPaddle1).ToString(), "back buttons read back");
     Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle1, PhysicalControl.Back)); var pair = RearRefused();
     Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle2)); var lower = RearRefused();
     Bind("bof.pad.turbo", null); Bind("bof.pad.fieldguide", new(PhysicalControl.LeftPaddle1)); var guide = RearRefused();
     Bind("bof.pad.fieldguide", null); var attack = configuration.DefaultProfile.BindingsFor("snes.a").First(); Bind("snes.a", new(PhysicalControl.LeftPaddle1)); var snes = RearRefused();
     Bind("snes.a", attack);
-    Check(pair && lower && guide && snes && Rear("Left") == "Turbo", "a back button is refused where the game would ignore it");
+    Check(pair && lower && guide && snes && Rear("C") == "Turbo", "a back button is refused where the game would ignore it");
     adapter.ReadsBackButtons = false;
     foreach (var id in new[] { "bof.pad.turbo", "bof.pad.rewind", "bof.pad.settings", "bof.pad.states", "bof.pad.fieldguide" }) Bind(id, null);
     Save();

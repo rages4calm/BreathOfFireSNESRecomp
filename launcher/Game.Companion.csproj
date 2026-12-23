@@ -16,13 +16,13 @@
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.19.0]" />
-    <PackageReference Include="Companion.Launcher.Windows" Version="[0.19.0]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.19.0]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.19.0]" />
-    <PackageReference Include="Companion.Launcher.Music" Version="[0.19.0]" />
-    <PackageReference Include="Companion.Launcher.Languages" Version="[0.19.0]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.19.0]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.20.0]" />
+    <PackageReference Include="Companion.Launcher.Windows" Version="[0.20.0]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.20.0]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.20.0]" />
+    <PackageReference Include="Companion.Launcher.Music" Version="[0.20.0]" />
+    <PackageReference Include="Companion.Launcher.Languages" Version="[0.20.0]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.20.0]" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="tests/**;android/**;desktop/**" />

@@ -40,12 +40,12 @@ static _Atomic uint32_t s_state;
 static _Atomic int s_key[kCmdCount];   /* SDL keycode, 0 = the player unbound it */
 
 /* Back buttons of a handheld (KEYCODE_BUTTON_C and _Z), which SDL gives no gamepad name: config.ini [Controller]
- * BackButtonLeft / BackButtonRight = a host command, written by the Companion. A command index + 1; 0 = the button does nothing. */
+ * ExtraButtonC / ExtraButtonZ = a host command, written by the Companion. A command index + 1; 0 = the button does nothing. */
 static _Atomic int s_back[2];
 
 static void read_back_buttons(void)
 {
-    static const char *const keys[2] = { "BackButtonLeft", "BackButtonRight" };
+    static const char *const keys[2] = { "ExtraButtonC", "ExtraButtonZ" };
     static const char *const words[kCmdCount] = { "SettingsMenu", "Turbo", "Rewind", "SaveStateMenu" };
     FILE *f = fopen(snesrecomp_desktop_config_path(), "r");
     if (!f) return;
@@ -60,7 +60,7 @@ static void read_back_buttons(void)
     }
     fclose(f);
     if (s_back[0] || s_back[1])
-        fprintf(stderr, "[bof_touch] back buttons: left=%s right=%s\n",
+        fprintf(stderr, "[bof_touch] extra buttons: C=%s Z=%s\n",
                 s_back[0] ? words[s_back[0] - 1] : "none", s_back[1] ? words[s_back[1] - 1] : "none");
 }
 
