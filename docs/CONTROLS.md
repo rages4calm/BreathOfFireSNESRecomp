@@ -29,12 +29,17 @@ Select, a shoulder button or a trigger, then press the other). The Field Guide t
 | Rewind | Select+R3 |
 | In-game settings | Select+L |
 | Save-state menu | Select+R |
+| Save state (slot 1) | none |
+| Load state (slot 1) | none |
 | Field Guide | none; L2 is free |
 
 Close the game before you change them. Moving a shortcut also frees its old buttons.
 
+**Save state** and **Load state** work at once, without asking: saving replaces what is in slot 1, and loading drops
+everything since that save. Two buttons held together are safer than one. The save-state menu has every slot.
+
 **Back buttons on Android handhelds:** many handhelds send their two back buttons as extra buttons, which Android
-calls C and Z. Each can hold one shortcut on its own: Fast-forward, Rewind, In-game settings or the Save-state menu.
+calls C and Z. Each can hold one shortcut on its own, any of these except the Field Guide.
 Pick the shortcut on the **Controllers** page, then press the back button. They are shown as C and Z,
 because which side each one is on differs between handhelds. If nothing happens, your handheld sends something else: set the back button to act as L3 or R3 in the handheld's own settings, and pick that. On a computer,
 rear buttons (paddles) need the same: give them another button's job in the controller's own settings.

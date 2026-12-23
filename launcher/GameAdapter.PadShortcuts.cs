@@ -5,8 +5,8 @@ using Companion.Launcher.Input;
 
 
 /// <summary>
-/// The shortcuts on the Controllers page: fast-forward, rewind, the in-game settings, the save-state menu and the Field
-/// Guide, each on one button or on two held together.
+/// The shortcuts on the Controllers page: fast-forward, rewind, the in-game settings, the save-state menu, saving and
+/// loading a state, and the Field Guide, each on one button or on two held together.
 /// The host reads them from config.ini in two places. [GamepadMap] takes any command on any pad button or pair (snesrecomp
 /// config.c, ParseGamepadArray). Settings and rewind also have a built-in pair of SNES buttons, [Controller]
 /// SettingsGesture and RewindGesture (the save-state menu has one of pad buttons, SaveStateMenuPad); it stays in charge while the default is kept, and is "none" once the player picks
@@ -25,6 +25,9 @@ public sealed partial class GameAdapter
             new("bof.pad.rewind", "Rewind", "Rewind", new(PhysicalControl.RightStickPress, PhysicalControl.Back), "RewindGesture", "Select+R3"),
             new("bof.pad.settings", "In-game settings", "SettingsMenu", new(PhysicalControl.LeftShoulder, PhysicalControl.Back), "SettingsGesture", "Select+L"),
             new("bof.pad.states", "Save-state menu", "SaveStateMenu", new(PhysicalControl.RightShoulder, PhysicalControl.Back)),
+            // The host's own quick keys (Shift+F1 and F1): the first name on the line is slot 1. No default: a load drops what came after the save.
+            new("bof.pad.save", "Save state (slot 1)", "Save"),
+            new("bof.pad.load", "Load state (slot 1)", "Load"),
         };
     }
     private static PadShortcut[] Shortcuts => PadShortcuts.All;
@@ -47,7 +50,7 @@ public sealed partial class GameAdapter
             foreach (var binding in profile.BindingsFor(action.Id).Where(b => IsRear(b.Control) || IsRear(b.Modifier)))
                 if (!ReadsBackButtons || binding.Modifier is not null || BackButtons.All(b => b.Control != binding.Control) || Shortcuts.All(s => s.Id != action.Id))
                     throw new InvalidOperationException(ReadsBackButtons
-                        ? $"{action.Label} cannot use that extra button. Extra and back buttons work on their own, for Fast-forward, Rewind, In-game settings or the Save-state menu."
+                        ? $"{action.Label} cannot use that extra button. Extra and back buttons work on their own, for any shortcut here except the Field Guide."
                         : $"{action.Label} cannot use {PhysicalControls.PositionName(IsRear(binding.Control) ? binding.Control : binding.Modifier!.Value)}. Pick another button.");
     }
 
@@ -60,12 +63,20 @@ public sealed partial class GameAdapter
         profile.BindingsFor("snes.select").FirstOrDefault() == new PadBinding(PhysicalControl.Back)
         && (shortcut.Command != "SettingsMenu" || profile.BindingsFor("snes.l").FirstOrDefault() == new PadBinding(PhysicalControl.LeftShoulder));
 
+    /// <summary>A [GamepadMap] line's first entry, and the rest with its comma.</summary>
+    private static (string First, string Others) FirstOf(IniDocument document, string command)
+    {
+        var line = StripComment(document.Get("GamepadMap", command) ?? "");
+        var comma = line.IndexOf(',');
+        return comma < 0 ? (line, "") : (line[..comma].Trim(), line[comma..].Trim(',', ' ').Length == 0 ? "" : line[comma..]);
+    }
+
     private static void ReadShortcuts(IniDocument document, ControllerProfile profile)
     {
         foreach (var shortcut in Shortcuts)
         {
             PadBinding? binding = null;
-            var mapped = StripComment(document.Get("GamepadMap", shortcut.Command) ?? "");
+            var mapped = FirstOf(document, shortcut.Command).First;
             if (mapped.Length > 0 && !mapped.Equals("None", StringComparison.OrdinalIgnoreCase)) binding = SnesRecompGamepadMap.ParseBinding(mapped);
             else if (shortcut.Gesture is not null) binding = ReadGesture(StripComment(document.Get("Controller", shortcut.Gesture) ?? ""), shortcut, profile);
             else if (shortcut.Command == "SaveStateMenu" && StripComment(document.Get("Controller", StatesKey) ?? "") != StatesOff) binding = shortcut.Default;
@@ -104,8 +115,11 @@ public sealed partial class GameAdapter
                     if (!SnesRecompGamepadMap.Supports(control))
                         throw new InvalidOperationException($"{shortcut.Label} cannot use {PhysicalControls.PositionName(control)}. Pick a face button, the D-pad, a shoulder button, a trigger, a stick click, Select, Start or Guide.");
             // No line at all when it is not used: the host has no word for "no button" and would log it as unknown.
-            if (binding is null || builtIn || rear is not null) document.Remove("GamepadMap", shortcut.Command);
-            else document.Set("GamepadMap", shortcut.Command, SnesRecompGamepadMap.Format(binding, shoulderAsLb));
+            // Save and Load take a list, one entry a slot; slots 2-4 set by hand stay.
+            var others = FirstOf(document, shortcut.Command).Others;
+            var written = binding is null || builtIn || rear is not null ? "" : SnesRecompGamepadMap.Format(binding, shoulderAsLb);
+            if (written.Length + others.Length == 0) document.Remove("GamepadMap", shortcut.Command);
+            else document.Set("GamepadMap", shortcut.Command, written + others);
             if (shortcut.Gesture is not null) document.Set("Controller", shortcut.Gesture, builtIn ? shortcut.GestureDefault! : "none");
             if (states) document.Set("Controller", StatesKey, builtIn ? StatesDefault : StatesOff);
         }

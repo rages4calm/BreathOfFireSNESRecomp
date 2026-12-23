@@ -705,6 +705,18 @@ try
     Check(Line("SettingsGesture") == "SettingsGesture=none" && Line("RewindGesture") == "RewindGesture=none" && Line("SaveStateMenuPad") == "SaveStateMenuPad=-1", "a changed shortcut switches the old pair off");
     Check(Bound("bof.pad.turbo") == new PadBinding(PhysicalControl.RightTrigger).ToString() && Bound("bof.pad.settings") == new PadBinding(PhysicalControl.Start, PhysicalControl.Back).ToString()
         && Bound("bof.pad.fieldguide") == new PadBinding(PhysicalControl.RightStickPress).ToString(), "shortcuts read back");
+    // Save and load a state: slot 1 is the first name on the game's line, and slots set by hand stay
+    Check(Bound("bof.pad.save") == "" && Bound("bof.pad.load") == "" && Line("Save") == "" && Line("Load") == "", "saving and loading a state have no button until one is picked");
+    Bind("bof.pad.save", new(PhysicalControl.North, PhysicalControl.RightTrigger)); Bind("bof.pad.load", new(PhysicalControl.LeftStickPress));
+    Save();
+    Check(Line("Save") == "Save=R2+Y" && Line("Load") == "Load=L3" && Bound("bof.pad.save") == new PadBinding(PhysicalControl.North, PhysicalControl.RightTrigger).ToString() && Bound("bof.pad.load") == new PadBinding(PhysicalControl.LeftStickPress).ToString(), "save and load state buttons written and read back");
+    var byHand = File.ReadAllText(Path.Combine(game, "config.ini"));
+    File.WriteAllText(Path.Combine(game, "config.ini"), System.Text.RegularExpressions.Regex.Replace(byHand, @"(?m)^Load\s*=\s*L3", "Load = L3, Back+B"));
+    configuration = adapter.ImportExisting(profile)!;
+    Check(Bound("bof.pad.load") == new PadBinding(PhysicalControl.LeftStickPress).ToString(), "a line with more slots still reads as slot 1");
+    Bind("bof.pad.save", null); Bind("bof.pad.load", null);
+    Save();
+    Check(Line("Save") == "" && Line("Load") == "Load=,Back+B" && Bound("bof.pad.load") == "", "clearing slot 1 keeps a slot 2 set by hand");
     Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle1));
     var refused = false;
     try { adapter.ExportToRuntime(profile, configuration); } catch (InvalidOperationException) { refused = true; }
@@ -717,6 +729,11 @@ try
     Save();
     Check(Rear("C") == "Turbo" && Rear("Z") == "SettingsMenu" && Line("Turbo") == "" && Line("SettingsMenu") == "" && Line("SettingsGesture") == "SettingsGesture=none" && Line("Rewind") == "Rewind=L2", "back buttons written for the Android game");
     Check(Bound("bof.pad.turbo") == new PadBinding(PhysicalControl.LeftPaddle1).ToString() && Bound("bof.pad.settings") == new PadBinding(PhysicalControl.RightPaddle1).ToString(), "back buttons read back");
+    Bind("bof.pad.turbo", null); Bind("bof.pad.settings", null); Bind("bof.pad.save", new(PhysicalControl.LeftPaddle1)); Bind("bof.pad.load", new(PhysicalControl.RightPaddle1));
+    Save();
+    Check(Rear("C") == "Save" && Rear("Z") == "Load" && Bound("bof.pad.save") == new PadBinding(PhysicalControl.LeftPaddle1).ToString() && Bound("bof.pad.load") == new PadBinding(PhysicalControl.RightPaddle1).ToString(), "back buttons can save and load a state");
+    Bind("bof.pad.save", null); Bind("bof.pad.load", null); Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle1)); Bind("bof.pad.settings", new(PhysicalControl.RightPaddle1));
+    Save();
     Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle1, PhysicalControl.Back)); var pair = RearRefused();
     Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle2)); var lower = RearRefused();
     Bind("bof.pad.turbo", null); Bind("bof.pad.fieldguide", new(PhysicalControl.LeftPaddle1)); var guide = RearRefused();

@@ -105,8 +105,8 @@ layout.
 
 **On a controller:** **Select+L** opens the in-game settings, **Select+R** the save-state menu, **Select+R3**
 rewinds, and **L3 / R3** rotate the party when Party rotate is on. All of these can be moved to other buttons on
-the **Controllers** page, under **Shortcuts**. **Fast-forward** and the **Field Guide** can be put on a button
-there too; they have none until you choose one.
+the **Controllers** page, under **Shortcuts**. **Fast-forward**, **Save state**, **Load state** and the **Field Guide**
+can be put on a button there too; they have none until you choose one.
 
 ## Screenshots
 

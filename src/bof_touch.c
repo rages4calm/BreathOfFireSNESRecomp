@@ -34,10 +34,11 @@
 
 enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5 };
 enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400 };
-enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdCount };
+enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdCount };
 
 static _Atomic uint32_t s_state;
 static _Atomic int s_key[kCmdCount];   /* SDL keycode, 0 = the player unbound it */
+static _Atomic int s_mod[kCmdCount];   /* and the modifier held with it (saving is Shift+F1) */
 
 /* Back buttons of a handheld (KEYCODE_BUTTON_C and _Z), which SDL gives no gamepad name: config.ini [Controller]
  * ExtraButtonC / ExtraButtonZ = a host command, written by the Companion. A command index + 1; 0 = the button does nothing. */
@@ -46,7 +47,7 @@ static _Atomic int s_back[2];
 static void read_back_buttons(void)
 {
     static const char *const keys[2] = { "ExtraButtonC", "ExtraButtonZ" };
-    static const char *const words[kCmdCount] = { "SettingsMenu", "Turbo", "Rewind", "SaveStateMenu" };
+    static const char *const words[kCmdCount] = { "SettingsMenu", "Turbo", "Rewind", "SaveStateMenu", "Save", "Load" };
     FILE *f = fopen(snesrecomp_desktop_config_path(), "r");
     if (!f) return;
     char line[512], key[32], word[32];
@@ -64,13 +65,13 @@ static void read_back_buttons(void)
                 s_back[0] ? words[s_back[0] - 1] : "none", s_back[1] ? words[s_back[1] - 1] : "none");
 }
 
-/* The unmodified key config.ini binds to a command. FindCmdForSdlKey is the host's own lookup. */
-static int key_for(int cmd)
+/* The key config.ini binds to a command, with this modifier. FindCmdForSdlKey is the host's own lookup. */
+static int key_for(int cmd, SDL_Keymod mod)
 {
-    for (int k = 1; k < 127; k++) if (FindCmdForSdlKey((SDL_Keycode)k, 0) == cmd) return k;
+    for (int k = 1; k < 127; k++) if (FindCmdForSdlKey((SDL_Keycode)k, mod) == cmd) return k;
     for (int sc = 1; sc < 256; sc++) {
         const SDL_Keycode k = (SDL_Keycode)(sc | SDLK_SCANCODE_MASK);
-        if (FindCmdForSdlKey(k, 0) == cmd) return (int)k;
+        if (FindCmdForSdlKey(k, mod) == cmd) return (int)k;
     }
     return 0;
 }
@@ -87,8 +88,13 @@ static bool on_app_event(void *ud, SDL_Event *e)
 
 void BofTouchOnMachineReady(void)
 {
-    static const int cmds[kCmdCount] = { kKeys_SettingsMenu, kKeys_Turbo, kKeys_Rewind, kKeys_SaveStateMenu };
-    for (int i = 0; i < kCmdCount; i++) atomic_store(&s_key[i], key_for(cmds[i]));
+    static const int cmds[kCmdCount] = { kKeys_SettingsMenu, kKeys_Turbo, kKeys_Rewind, kKeys_SaveStateMenu, kKeys_Save, kKeys_Load };
+    static const SDL_Keymod mods[] = { SDL_KMOD_NONE, SDL_KMOD_LSHIFT, SDL_KMOD_LCTRL, SDL_KMOD_LALT };
+    for (int i = 0; i < kCmdCount; i++)
+        for (size_t m = 0; m < sizeof mods / sizeof mods[0] && !s_key[i]; m++) {
+            atomic_store(&s_mod[i], (int)mods[m]);
+            atomic_store(&s_key[i], key_for(cmds[i], mods[m]));
+        }
     read_back_buttons();
     SDL_AddEventWatch(on_app_event, NULL);
     atomic_store(&s_state, kReady);
@@ -132,6 +138,7 @@ JAVA(void, nativeCommand)(JNIEnv *env, jclass cls, jint which, jboolean down)
     e.key.windowID = SDL_GetWindowID(g_window);
     e.key.key = (SDL_Keycode)key;
     e.key.scancode = SDL_GetScancodeFromKey((SDL_Keycode)key, NULL);
+    e.key.mod = (SDL_Keymod)atomic_load(&s_mod[which]);
     e.key.down = down;
     SDL_PushEvent(&e);
 }
