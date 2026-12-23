@@ -53,13 +53,19 @@ typedef struct BofMouseScreen {
 } BofMouseScreen;
 
 static int in_battle(void) { return (g_ram[0x0088] & 0x80) != 0; }
+/* The field menu's pages. Leaving a page with the menu button closes the whole menu at once and leaves $0F02 / $0F03 at
+ * that page, so they only mean something while a window is up: $0C8A is the menu's command and $0E28 an open window,
+ * and the game clears both when it closes (seen after the status sheet, magic list and item list; issue 12). */
+int BofMouseFieldMenuOpen(void) { return !in_battle() && (g_ram[0x0C8A] || g_ram[0x0E28]); }
+/* The pages only the field menu itself has. $0C8A = 2 is a conversation, whose first frame still has the old page. */
+int BofMouseMenuPageOpen(void) { return !in_battle() && g_ram[0x0C8A] && g_ram[0x0C8A] != 2; }
 /* $0F0C is the layout of the open menu: $C6 the field bar, $C8/$D4 the item sub-bar, $D2 the item list, $C4 a shop. */
-static int field_bar(void) { return !in_battle() && g_ram[0x0F02] == 0x12 && g_ram[0x0F0C] != 0xC4; }   /* $12 in a shop is Buy */
-static int item_bar(void) { return !in_battle() && g_ram[0x0F02] == 0x06 && (g_ram[0x0F0C] == 0xC8 || g_ram[0x0F0C] == 0xD4); }
+static int field_bar(void) { return BofMouseFieldMenuOpen() && g_ram[0x0F02] == 0x12 && g_ram[0x0F0C] != 0xC4; }   /* $12 in a shop is Buy */
+static int item_bar(void) { return BofMouseFieldMenuOpen() && g_ram[0x0F02] == 0x06 && (g_ram[0x0F0C] == 0xC8 || g_ram[0x0F0C] == 0xD4); }
 static int item_list(void)
 {
     const uint8_t m = g_ram[0x0F02];   /* $08 Use, $0E Swap, $1C Trash: one grid */
-    return !in_battle() && g_ram[0x0F0C] == 0xD2 && (m == 0x08 || m == 0x0E || m == 0x1C);
+    return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xD2 && (m == 0x08 || m == 0x0E || m == 0x1C);
 }
 static int shop_bar(void) { return !in_battle() && g_ram[0x0F0C] == 0xC4 && g_ram[0x0F02] == 0x10 && g_ram[0x0F03] == 0x02; }
 static int shop_list(void)   /* $12 Buy, $14 the second icon's list, $18 the "?" (look at an item) list */
@@ -73,13 +79,13 @@ static int sell_list(void) { return !in_battle() && g_ram[0x0F0C] == 0xC4 && g_r
 static int party_pick(void)
 {
     const uint8_t m = g_ram[0x0F02];
-    return !in_battle() && g_ram[0x0F0C] != 0xC4 && g_ram[0x0F03] == 0x02 && (m == 0x16 || m == 0x18 || m == 0x20 || m == 0x22);
+    return BofMouseFieldMenuOpen() && g_ram[0x0F0C] != 0xC4 && g_ram[0x0F03] == 0x02 && (m == 0x16 || m == 0x18 || m == 0x20 || m == 0x22);
 }
-static int swap_pick(void) { return !in_battle() && g_ram[0x0F02] == 0x16 && g_ram[0x0F03] == 0x04; }
-static int order_pick(void) { return !in_battle() && g_ram[0x0F02] == 0x24 && g_ram[0x0F03] == 0x02; }
-static int magic_list(void) { return !in_battle() && g_ram[0x0F02] == 0x22 && g_ram[0x0F03] == 0x06; }
-static int equip_list(void) { return !in_battle() && g_ram[0x0F02] == 0x20 && g_ram[0x0F03] == 0x04 && g_ram[0x0F0E] == 0x03; }
-static int status_sheet(void) { return !in_battle() && g_ram[0x0F02] == 0x18 && g_ram[0x0F03] == 0x04; }
+static int swap_pick(void) { return BofMouseFieldMenuOpen() && g_ram[0x0F02] == 0x16 && g_ram[0x0F03] == 0x04; }
+static int order_pick(void) { return BofMouseFieldMenuOpen() && g_ram[0x0F02] == 0x24 && g_ram[0x0F03] == 0x02; }
+static int magic_list(void) { return BofMouseMenuPageOpen() && g_ram[0x0F02] == 0x22 && g_ram[0x0F03] == 0x06; }
+static int equip_list(void) { return BofMouseMenuPageOpen() && g_ram[0x0F02] == 0x20 && g_ram[0x0F03] == 0x04 && g_ram[0x0F0E] == 0x03; }
+static int status_sheet(void) { return BofMouseMenuPageOpen() && g_ram[0x0F02] == 0x18 && g_ram[0x0F03] == 0x04; }
 static int battle_bar(void) { return in_battle() && g_ram[0x0F01] == 0x08; }
 static int battle_items(void) { return in_battle() && g_ram[0x0F01] == 0x18; }
 static int battle_actions(void) { return in_battle() && g_ram[0x0F01] == 0x0C && g_ram[0x0F0C] == 0x04; }   /* after Fight */

@@ -454,7 +454,7 @@ static void draw_magic(const Canvas *c)
 
 static int equip_screen(void)
 {
-    if ((g_ram[0x0088] & 0x80) || g_ram[0x0F02] != 0x20) return 0;
+    if (!BofMouseMenuPageOpen() || g_ram[0x0F02] != 0x20) return 0;
     if (g_ram[0x0F03] == 0x04 && g_ram[0x0F0E] == 0x03) return 1;   /* the item list */
     return g_ram[0x0F03] == 0x0A ? 2 : 0;                          /* which Etc. slot */
 }
@@ -565,7 +565,7 @@ static void draw_item_help(const Canvas *c)
 
 static int item_help_open(void)
 {
-    return !(g_ram[0x0088] & 0x80) && g_ram[0x0F0C] == 0xD2 && g_ram[0x0F02] == 0x0C;
+    return BofMouseFieldMenuOpen() && g_ram[0x0F0C] == 0xD2 && g_ram[0x0F02] == 0x0C;
 }
 
 int BofMenuInfoDraw(uint32_t *px, int stride, int w, int h, int pillar)

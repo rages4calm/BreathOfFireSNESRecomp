@@ -18,6 +18,9 @@ uint32_t BofMouseTitleInputs(uint32_t human);
 /* The game menu screen up now ("shop list", "magic list", "status sheet", ...), found by RAM as the mouse finds it,
  * whether or not the mouse is on; NULL on no known screen. */
 const char *BofMouseScreenName(void);
+/* Whether the field menu (or another window) is up: its page numbers stay behind when the menu button closes it. */
+int BofMouseFieldMenuOpen(void);
+int BofMouseMenuPageOpen(void);   /* the field menu only, not a conversation */
 
 #ifdef __cplusplus
 }
