@@ -47,6 +47,16 @@ bad="$(cd "$STAGE" && find . -type f \( -iname '*.sfc' -o -iname '*.smc' -o -ina
 if [ -n "$bad" ]; then echo "refusing to package private files:" >&2; echo "$bad" >&2; exit 1; fi
 if find "$STAGE" | grep -qi 'recomp.ui'; then echo "recomp-ui must never ship" >&2; exit 1; fi
 
+echo "== check: only libraries every desktop has"     # see the end of cmake/linux_x64_toolchain.cmake
+python -I - "$STAGE/BreathOfFireSNESRecomp" "$STAGE/libSDL3.so.0" <<'PY'
+import sys
+for path in sys.argv[1:]:
+    data = open(path, "rb").read()
+    for lib in (b"libX11.so", b"libpulse.so", b"libasound.so", b"libwayland-client.so", b"libusb-1.0.so", b"libOpenGL.so.0"):
+        if lib + b"\0" in data:
+            sys.exit(f"{path} asks for {lib.decode()}, which players may not have")
+PY
+
 echo "== archives"
 python -I scripts/pack_linux.py "$STAGE" "dist/$NAME.zip" packaging/linux assets/icons/bof-launcher.png "$IMAGE" "${GENSQUASHFS:-}" "${APPIMAGE_RUNTIME:-}"
 ( cd dist && for f in "$NAME.zip" "$(basename "$IMAGE")"; do if [ -f "$f" ]; then sha256sum "$f" > "$f.sha256"; ls -l "$f"; fi; done )

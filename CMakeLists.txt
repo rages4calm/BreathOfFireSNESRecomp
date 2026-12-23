@@ -40,6 +40,8 @@ set(SNESRECOMP_BUILD_PROFILE release CACHE STRING "quick: shorter compile; relea
 if(NOT WIN32)
     include(cmake/portable_deps.cmake)
     set(CMAKE_DISABLE_FIND_PACKAGE_CURL ON)
+    # libGL.so.1 is on every desktop; libOpenGL.so.0 is a package of its own that Debian and Ubuntu may lack.
+    set(OpenGL_GL_PREFERENCE LEGACY)
 endif()
 include(${SNESRECOMP_ROOT}/runner/runner.cmake)
 

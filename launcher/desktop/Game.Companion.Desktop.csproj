@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The Linux launcher (scripts/package_linux.sh). It also builds and runs on Windows, for testing. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Part of the program (self-contained). .NET 10.0.15 is the first that takes OpenSSL 4, the only one Fedora 45 has;
+         with an older one, .NET 8 included, the launcher does not start there. -->
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <OutputType>WinExe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
