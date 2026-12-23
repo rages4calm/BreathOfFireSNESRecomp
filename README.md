@@ -55,10 +55,10 @@ layout.
 | Arrow keys | D-pad | | **In-game settings** | **Esc** |
 | X | A (confirm) | | Field Guide (automap, bestiary) | M |
 | Z | B (cancel, hold to run) | | Fast-forward (hold) | Tab |
-| S | X (menu) | | Rewind (hold) | Backspace |
-| A | Y | | Save state, slots 1-10 | Shift+F1 to Shift+F10 |
-| C / V | L / R | | Load state, slots 1-10 | F1 to F10 |
-| Enter | Start | | Save-state menu | F11 |
+| S | X (menu) | | Rewind | F8 |
+| A | Y | | Save state, slots 1-4 | Shift+F1 to Shift+F4 |
+| C / V | L / R | | Load state, slots 1-4 | F1 to F4 |
+| Enter | Start | | Save-state menu, all slots | F7 |
 | Right Shift | Select | | Pause / pause and dim | Shift+P / P |
 | Q / E | Party rotate (if on) | | Window or fullscreen | Alt+Enter |
 | | | | Window size | Ctrl+Up / Ctrl+Down |
@@ -144,7 +144,7 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
   normal speed. Nothing outside battles changes, and there is no button to hold.
 - **Battle options:** random battles on/off (bosses and story battles still happen), encounter rate
   1/4x to 16x, EXP and gold multipliers up to 16x (2x EXP and 3x gold match the GBA version).
-- **Save anywhere:** save states (Shift+F1-F10 save, F1-F10 load) and "Resume where you left off". Loading a state
+- **Save anywhere:** save states (F7 opens the menu with every slot; Shift+F1-F4 save, F1-F4 load) and "Resume where you left off". Loading a state
   never changes the saves you made in the game.
 - **Fast-forward with clean music:** turbo runs the game fast while the music keeps playing normally
   instead of clicking.

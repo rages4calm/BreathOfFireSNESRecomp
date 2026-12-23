@@ -399,6 +399,32 @@ try
     pad = pad.Replace(" = ", "="); Check(pad.Contains("[player1]") && pad.Contains("a=Return") && pad.Contains("select=Right Shift"), "keybinds.ini written with every pad key");
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values["key.turbo"].GetString() == "Space" && snapshot.Values["key.save3"].GetString() == "Ctrl+3" && snapshot.Values["pad.a"].GetString() == "Return", "keys read back");
+    // the save-state menu and rewind moved to F7 and F8: once, and only from the keys the game shipped with
+    (GameAdapter Adapter, string Ini) KeyGame(string name, string text)
+    {
+        var folder = Path.Combine(root, name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, GameProcess.ExeName), Array.Empty<byte>());
+        File.WriteAllText(Path.Combine(folder, "config.ini"), text);
+        return (new GameAdapter(Path.Combine(root, name + "-data"), folder), Path.Combine(folder, "config.ini"));
+    }
+    void SaveKey(GameAdapter to, string id, string key)
+    {
+        var was = to.ReadSettings(profile);
+        var next = was.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
+        next[id] = OptionValue.From(key);
+        to.ApplySettings(profile, next, was.Revision);
+    }
+    var (oldKeys, oldIni) = KeyGame("oldkeys", "[KeyMap]\nLoad = F1,F2,F3,F4,F5,F6,F7,F8,F9,F10\nRewind = Backspace\nSaveStateMenu = F11\nPause = Shift+P\n");
+    var oldRead = oldKeys.ReadSettings(profile).Values;
+    Check(oldRead["key.rewind"].GetString() == "F8" && oldRead["key.statemenu"].GetString() == "F7" && !oldRead.ContainsKey("key.load5"), "an old file shows F7 and F8, and keys for slots 1 to 4 only");
+    SaveKey(oldKeys, "key.load2", "Home");
+    var movedText = File.ReadAllText(oldIni).Replace(" = ", "=");
+    Check(movedText.Contains("Rewind=F8\n") && movedText.Contains("SaveStateMenu=F7\n") && movedText.Contains("KeyMapVersion=2") && movedText.Replace(" ", "").Contains("Load=F1,Home,F3,F4,F5,F6,F7,F8,F9,F10"), "saving a key writes the moved keys, the file's key version and the rest of the slot list");
+    SaveKey(oldKeys, "key.rewind", "Backspace");
+    Check(oldKeys.ReadSettings(profile).Values["key.rewind"].GetString() == "Backspace", "Backspace chosen again afterwards stays");
+    var ownRead = KeyGame("ownkeys", "[KeyMap]\nRewind = Home\nSaveStateMenu = F11\nPause = F7\n").Adapter.ReadSettings(profile).Values;
+    Check(ownRead["key.rewind"].GetString() == "Home" && ownRead["key.statemenu"].GetString() == "F11", "the player's own keys stay, and a key in use is not taken");
     // the party rotate keys: config.ini [Controller] Action2Key / Action3Key as SDL scancodes (E and Q when absent)
     Check(snapshot.Values["rotate.key"].GetString() == "E" && snapshot.Values["rotate.key.back"].GetString() == "Q", "rotate keys default to E and Q");
     values = snapshot.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());

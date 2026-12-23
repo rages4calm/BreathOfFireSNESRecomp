@@ -69,7 +69,7 @@ public static class NativeConfig
             "How fast the game runs while you hold the fast-forward key (Tab). As fast as possible depends on your computer, often ten times or more. The fixed speeds are upper limits: the higher ones can run slower than their number, depending on your computer. Also in the in-game settings; applies at once.",
             ("0", "As fast as possible"), ("2", "2x"), ("3", "3x"), ("4", "4x"), ("6", "6x"), ("8", "8x"), ("16", "16x")),
         Bool("game.rewind", "Game", "Rewind", "Rewind", "Enabled", true,
-            "Hold Backspace to step back a few seconds. Uses some memory while you play."),
+            "Press F8 to open the rewind strip and step back a few seconds. Uses some memory while you play."),
         Int("video.runahead", "Display", "Run-ahead frames", "General", "RunAhead", 0, 0, 4,
             "Cuts this many frames of input lag. 0 is off; 1 is enough for most screens. Each frame costs more processor time."),
         Bool("game.resume", "Game", "Resume where you left off", "General", "Autosave", false,
@@ -79,8 +79,8 @@ public static class NativeConfig
         Int("audio.volume", "Audio", "Volume (%)", "Sound", "Volume", 100, 0, 100,
             "The game's own volume. Keypad + and - change it in 5% steps while you play."),
         Hotkey("key.turbo", "Fast-forward (hold)", "Turbo", "Tab", "Hold to run the game faster, for example through battles."),
-        Hotkey("key.rewind", "Rewind (hold)", "Rewind", "Backspace", "Hold to step back a few seconds."),
-        Hotkey("key.statemenu", "Save-state menu", "SaveStateMenu", "F11", "Opens the save-state menu, with a picture of each slot."),
+        Hotkey("key.rewind", "Rewind", "Rewind", "F8", "Opens the rewind strip, to step back a few seconds."),
+        Hotkey("key.statemenu", "Save-state menu", "SaveStateMenu", "F7", "Opens the save-state menu, with a picture of each slot. It loads and saves every slot, also those without a key."),
         Hotkey("key.pause", "Pause", "Pause", "Shift+P", "Pauses the game."),
         Hotkey("key.pausedim", "Pause and dim", "PauseDimmed", "P", "Pauses and darkens the picture."),
         Hotkey("key.reset", "Reset", "Reset", "Ctrl+R", "Restarts the game, like the console's Reset button."),
@@ -380,10 +380,10 @@ public static class NativeConfig
 
     public const string KeybindsFile = "keybinds.ini";
 
-    /// <summary>[KeyMap] Load/Save: one comma list each, ten slots. One press-a-key row per slot.</summary>
-    private static readonly OptionDefinition[] LoadSlots = Enumerable.Range(1, 10).Select(n =>
+    /// <summary>[KeyMap] Load/Save: one comma list each. The game has keys for slots 1 to 4 only; a list's further entries are kept as they are.</summary>
+    private static readonly OptionDefinition[] LoadSlots = Enumerable.Range(1, 4).Select(n =>
         OptionDefinition.KeyBinding($"key.load{n}", "Save states", $"Load slot {n}", $"F{n}", $"Loads save-state slot {n}. Click, then press the key or key combination.", chords: true)).ToArray();
-    private static readonly OptionDefinition[] SaveSlots = Enumerable.Range(1, 10).Select(n =>
+    private static readonly OptionDefinition[] SaveSlots = Enumerable.Range(1, 4).Select(n =>
         OptionDefinition.KeyBinding($"key.save{n}", "Save states", $"Save slot {n}", $"Shift+F{n}", $"Saves the moment into slot {n}. Click, then press the key or key combination.", chords: true)).ToArray();
 
     /// <summary>keybinds.ini [player1]: the SNES pad on the keyboard.</summary>
@@ -441,8 +441,17 @@ public static class NativeConfig
             values[slots[i].Id] = i < list.Count && KeyNames.Normalize(list[i], true) is { } k ? OptionValue.From(k) : slots[i].DefaultValue.Clone();
     }
 
-    private static string SlotList(OptionDefinition[] slots, IReadOnlyDictionary<string, JsonElement> values) =>
-        KeyNames.JoinList(slots.Select(slot => values[slot.Id].GetString()!));
+    private static string SlotList(IniDocument document, string key, OptionDefinition[] slots, IReadOnlyDictionary<string, JsonElement> values)
+    {
+        var list = document.Get("KeyMap", key) is { } raw ? KeyNames.SplitList(StripInlineComment(raw)) : Array.Empty<string>();
+        return KeyNames.JoinList(slots.Select(slot => values[slot.Id].GetString()!).Concat(list.Skip(slots.Length)));
+    }
+
+    /// <summary>The keys the save-state menu and rewind had before F7 and F8. The game moves them once in a file without
+    /// KeyMapVersion 2, so the rows show the new keys already; a key saved here comes with that version, and stays.</summary>
+    private static readonly (string Id, string[] Old)[] OldStateKeys = { ("key.statemenu", new[] { "F11" }), ("key.rewind", new[] { "Backspace", "F12" }) };
+    private static bool KeysAreOld(IniDocument document) =>
+        !(document.Get("KeyMap", "KeyMapVersion") is { } text && int.TryParse(StripInlineComment(text), out var version) && version >= 2);
 
     private static IEnumerable<OptionDefinition> KeyOptions => LoadSlots.Concat(SaveSlots).Concat(PadKeyOptions).Concat(RotateKeyOptions);
 
@@ -459,6 +468,15 @@ public static class NativeConfig
         }
         ReadSlots(document, "Load", LoadSlots, values);
         ReadSlots(document, "Save", SaveSlots, values);
+        if (document is not null && KeysAreOld(document))
+            foreach (var (id, old) in OldStateKeys)
+            {
+                var now = Fields.First(field => field.Option.Id == id).Option.DefaultValue;
+                if (old.Contains(values[id].GetString(), StringComparer.OrdinalIgnoreCase)
+                    && !Fields.Any(field => field.Section == "KeyMap" && field.Option.Id != id && values[field.Option.Id].GetString() == now.GetString())
+                    && !LoadSlots.Concat(SaveSlots).Any(slot => values[slot.Id].GetString() == now.GetString()))
+                    values[id] = now.Clone();
+            }
         for (var i = 0; i < RotateKeys.Length; i++)
             values[RotateKeyOptions[i].Id] = document?.Get("Controller", RotateKeys[i].Key) is { } raw
                 && int.TryParse(StripInlineComment(raw), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var code)
@@ -552,8 +570,14 @@ public static class NativeConfig
                     _ => value.GetString()!,
                 } + comment);
             }
-            if (loadChanged) document.Set("KeyMap", "Load", SlotList(LoadSlots, after));
-            if (saveChanged) document.Set("KeyMap", "Save", SlotList(SaveSlots, after));
+            if (loadChanged) document.Set("KeyMap", "Load", SlotList(document, "Load", LoadSlots, after));
+            if (saveChanged) document.Set("KeyMap", "Save", SlotList(document, "Save", SaveSlots, after));
+            if ((loadChanged || saveChanged || changed.Any(field => field.Section == "KeyMap")) && KeysAreOld(document))
+            {
+                foreach (var field in Fields.Where(field => OldStateKeys.Any(old => old.Id == field.Option.Id) && document.Get(field.Section, field.Key) is not null))
+                    document.Set(field.Section, field.Key, after[field.Option.Id].GetString()!);
+                document.Set("KeyMap", "KeyMapVersion", "2");
+            }
             for (var i = 0; i < RotateKeys.Length; i++)
                 if (Changed(RotateKeyOptions[i].Id))
                     document.Set("Controller", RotateKeys[i].Key, ScancodeOf(after[RotateKeyOptions[i].Id].GetString()!).ToString(CultureInfo.InvariantCulture));
