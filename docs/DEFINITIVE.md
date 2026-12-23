@@ -1,10 +1,13 @@
 # Definitive Edition switches
 
 The Breath of Fire Definitive Edition fan hack (version 4.1) changed some of the game's rules. This port
-reimplements a few of those rules on the original game as separate switches. You never need the hack or its patch.
+reimplements those rules on the original game as separate switches. Two things are the hack authors' own work, its
+rewritten script and its art: they are optional too, and are read from your own copy of the hack's `.ips`. Nothing of
+either ships with this project. Everything else works without the patch.
 
 - Every switch starts **off**. With all of them off, the game plays exactly as the original.
-- None of them uses the hack's text: dialogue, place names and character names stay as they are. Item, gear and
+- None of them changes the story text. The rewritten script is a **Language** choice (below); with it off, dialogue,
+  place names and character names stay as they are. Item, gear and
   enemy names have their own switch (`de_names.txt`, see the launcher).
   With that switch on, the item names the story text spells out also change (the GnPwdr, the WtrJr, the Remedy,
   the B.Rang, Wisdon's Statue, the thief's Book, the Fruit); only the name changes, and a line that no longer
@@ -25,9 +28,42 @@ Addresses are SNES `bank:address` in the USA ROM (1.0). The code is in `src/bof_
 `src/bof_defx.c` and `src/bof_debalance.c`. Each hook checks the exact ROM bytes it was written against when the game is generated
 (`expect_bytes` in `recomp/*.cfg`).
 
+## The rewritten script (Language: "English, Definitive Edition script")
+
+The hack replaces the game's English text with a new script (from the *War of the Goddess* hack). To play with it:
+in the Companion's **Language** page press **Add translation patch…**, pick the hack's version 4.1 `.ips`, choose
+**English, Definitive Edition script** and start the game. Pick English again to go back.
+
+- It brings all the messages, menus, spell, place and character names, and the letters and icons the script uses.
+  Item, gear and enemy names follow it too.
+- It uses the normal English saves. A game can be played with either script. Ryu keeps the name you gave him; a member
+  who already joined keeps the name from the script that was running when they joined.
+- RetroAchievements are off while it runs, because the achievements are made for the original text.
+- The credits and the title screen stay the original's.
+- How it works is in [LANGUAGES.md](LANGUAGES.md#the-definitive-edition-script).
+
+## Definitive art (`de_art.txt`, "DEFINITIVE ART")
+
+On shows the hack's character portraits (Karn's is redrawn, the others are close to the original), its sprite
+touch-ups and its colours, such as the brighter blue menu windows. They are read from your own version 4.1
+`.ips` in the `languages` folder (the same file as the script). Without the file the original art stays, and the
+in-game row says "NO .IPS FOUND". With the French or Italian translation the portraits stay the original's, because
+those translations use the same extra memory.
+
+## Definitive levels (`de_levels.txt`, "DEFINITIVE LEVELS")
+
+- **EXP.** The hack's EXP table (`$8B:C000`). The first levels cost about the same; high levels come much sooner (Ryu
+  reaches level 30 with 66,077 EXP instead of 218,000).
+- **Growth.** What each level adds to a member's stats (`$8B:C930`).
+- **Join levels.** Members who join later start higher (Bo at 12 instead of 8, Ox at 21 instead of 16, Mogu at 49 instead of
+  22), with the hack's HP and stats (`$81:9608`). The hack joins them with 0 EXP and lets its shared pool lift them.
+  Here they get the EXP their level needs, so the switch also works without the pool.
+- Levels and stats you already have stay. **Nina EXP curve** has no effect while this is on.
+- Goes well with **Shared EXP: Definitive pool**, which is how the hack uses it.
+
 ## Definitive field changes (`de_field.txt`, "DEFINITIVE FIELD CHANGES")
 
-On changes six small things in the field.
+On changes eight small things in the field.
 
 - **Warp to Prima.** The Warp list shows the towns you have visited. Each town sets a flag when you enter it
   (`$80:D450`, list `$81:90B9`). The list's sixteenth entry is Romero House Basement, which sets a flag that no
@@ -55,6 +91,9 @@ On changes six small things in the field.
   back to Scande. With the switch on, a check runs whenever an event flag is set (`$80:CE25`): if the G.Bar has
   been traded for the Icicle and nothing after it is done, it also marks the broken elevator as examined and Jade
   as asked. You can then get both parts without going back.
+
+- **Prima's torches** are gone (object records `$8A:B343`, `$8A:B347`, `$8A:BF1C`).
+- **Desert tiles.** Wrong tile attributes in the desert are corrected (`$AC:CE82`-`$AC:CEDF`).
 
 ## Karn fusion order (`de_fusion.txt`, "KARN FUSION ORDER")
 
@@ -206,6 +245,15 @@ back when it is turned off.
   the game's own recalculation (`$80:DDB8`, as at the end of a battle) in C. On a vanilla save loaded with the
   switch off this changes nothing; a save made with the switch on comes back to the original numbers.
 
+### Ryu's field spells and Gobi's sea abilities
+- **Ryu** gets the hack's five white spells: Heal, Purify (cures poison), Raise Dead, Smoke (keeps enemies away for a
+  while) and Vitalize (150 HP to everyone). They work only outside battle, and he learns them by level. His Magic menu
+  in the field lists them instead of his dragons, as in the hack; in battle his dragons are where they were
+  (`$87:C890`, `$87:C987`, `$87:CC0D`, `$87:CD36`, `$94:F5B8`).
+- **Gobi** can use his sea abilities (Ebb, Eco and their all-enemy versions) in any battle. The original allows them only under water (`$83:CBD1`). The hack does it
+  with a spell list; here the original's own command does it.
+- The **Slab** heals 100 HP (was 60).
+
 ### Dragons
 - Breaths cost AP (3 to 26) and breaths of the same level have the same power (125 / 250 / 375). HolyLite hits
   every enemy. The dragon forms' AP costs drop (7/10/12/20/27/30/40/50/60 become 5/5/5/13/13/13/13/24/52), and
@@ -277,17 +325,12 @@ Headless runs from a chapter-5 party, the switch off and on:
 
 ## Left out
 
-These are features of the hack that nobody could locate in its code or data, so they are not reimplemented:
-- Ryu's choice of three weapons
-- weapons from dig spots
-- torches
-- the desert tiles
+- The hack's credits text and title screen.
+- A flash and sound it plays after every action instead of with two weapons only (`$83:AA19`). It looks like a leftover.
+- An item effect it re-points that no item uses (`$84:CCE1`).
+- The zombie stats and immunities it uses for Kaiser: the ending's own Kaiser mark does that here (see above).
+- New battle positions for the fused party (`$81:F083`).
 
-The hack's dialogue is left out on purpose, and so are its spell names and help texts.
-
-Parts of the hack's balance are also left out:
-- its zombie stat rewrite and zombie immunity to sleep and silence (which also wipes other statuses);
-- an effect it runs for every actor after each action (`$83:AA19`);
-- two item effects it re-points (`$84:CC9B`, `$84:CCE1`);
-- Ryu's and Gobi's spell lists: they need the field white magic and Gobi's fish-form command, which the original
-  does not have. Both keep no list.
+The hack's readme speaks of three weapons for Ryu and weapons at dig spots. Those are the original's own hidden
+weapons (Tri-Rang, the Royal and Gooking swords, HeroBow and MystCW), renamed and made stronger: **Definitive
+balance** and **Definitive names** cover them.

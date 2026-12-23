@@ -543,12 +543,16 @@ void BofDeBalanceBeforeFrame(void)
 
 /* An AP cost read (LDA $8B:9009,X or $8B:9015,X): halved, rounding up, when the member at `blk` wears the Spirit
  * ring ($2167) in either accessory slot; A gets the cost and the load's flags, and the hook skips the load. */
+static uint8 ap_cost(const uint8 *r, uint32 at_, uint16 blk)
+{
+    const uint8 c = *rom_at(at_);
+    return rd16(r, (uint16)(blk + 0x44)) == 0x2167 || rd16(r, (uint16)(blk + 0x46)) == 0x2167 ? (uint8)((c >> 1) + (c & 1)) : c;
+}
+
 static uint32 spirit(CpuState *cpu, uint32 pc24, uint32 table, uint16 blk)
 {
     if (!on()) return 0;
-    uint8 c = *rom_at(table + cpu->X);
-    const uint8 *r = cpu->ram;
-    if (rd16(r, (uint16)(blk + 0x44)) == 0x2167 || rd16(r, (uint16)(blk + 0x46)) == 0x2167) c = (uint8)((c >> 1) + (c & 1));
+    const uint8 c = ap_cost(cpu->ram, table + cpu->X, blk);
     if (cpu->m_flag) cpu->A = (uint16)((cpu->A & 0xFF00) | c);
     else cpu->A = c;
     cpu->_flag_Z = c == 0;
@@ -611,7 +615,8 @@ uint32 BofDeFieldMagic(CpuState *cpu, uint32 pc24)
     (void)pc24;
     if (!on()) return 0;
     const int spell = list_spell(cpu->ram[(uint16)(cpu->Y + 0x0E)], cpu->A & 0xFF);
-    const unsigned index = spell == 0x48 ? 0x08 : spell == 0x13 ? 0x14 : 0x00;   /* Warp, CuraX, the rest */
+    const unsigned index = spell == 0x48 ? 0x08 : spell == 0x13 || spell == 0x09 || spell == 0x4F ? 0x14 : 0x00;
+    /* Warp; CuraX and Ryu's Vitalize and Smoke for the whole party; the rest */
     cpu->A = (uint16)((cpu->A & 0xFF00) | index);
     return 0;
 }
@@ -625,6 +630,53 @@ uint32 BofDeFieldMagicDeis(CpuState *cpu, uint32 pc24)
     const unsigned index = spell == 0x48 ? 0x08 : spell == 0x4B ? 0x00 : 0xFF;   /* Warp, Exit, nothing */
     cpu->A = (uint16)((cpu->A & 0xFF00) | index);
     return 0;
+}
+
+/* Ryu's three field spells that the original has only as items, done here as the item handlers do them ($94:F86F the
+ * poison cure, $94:FACE the Smoke that keeps enemies away for $7F steps, $94:F90D 150 HP to everyone); the item
+ * handlers themselves end by taking one item from the bag. Returns 0 when it would do nothing (no AP is spent). */
+static int ryu_cast(CpuState *cpu, int spell)
+{
+    uint8 *r = cpu->ram;
+    if (spell == 0x4F) { r[0x1091] = 0x7F; return 1; }
+    if (spell == 0x33) {
+        const uint16 t = rd16(r, 0x001A);
+        if (!r[t] || !(r[(uint16)(t + 0x49)] & 0x20)) return 0;
+        r[(uint16)(t + 0x49)] &= (uint8)~0x20;
+        return 1;
+    }
+    int any = 0;
+    for (uint16 b = 0x1000; b < 0x1500; b += 0xA0) {
+        const uint16 mx = rd16(r, (uint16)(b + 0x4C)), hp = rd16(r, (uint16)(b + 0x4E));
+        if (!r[b] || (r[b + 0x49] & 0x80) || hp >= mx) continue;
+        const uint16 v = (uint16)(hp + 150 > mx ? mx : hp + 150);
+        r[b + 0x4E] = (uint8)v; r[b + 0x4F] = (uint8)(v >> 8);
+        any = 1;
+    }
+    return any;
+}
+
+/* Ryu's entries in the field Magic menu: the original shows his dragons there, for reading only. On, he gets the list
+ * the others have. One hook per place the menu looks at the character:
+ *   $87:C890  the AP cost under the cursor
+ *   $87:C987  casting
+ *   $87:CC0D  drawing the list again
+ *   $87:CD36  opening it */
+uint32 BofDeRyuMagic(CpuState *cpu, uint32 pc24)
+{
+    if (!on()) return 0;
+    const uint16 pc = (uint16)pc24;
+    const uint16 blk = rd16(cpu->ram, (uint16)(cpu->D + 0x0C));
+    if (cpu->ram[(uint16)(blk + 0x0E)] != 0) return 0;
+    return at(pc24, pc == 0xC890 ? 0xC902 : pc == 0xC987 ? 0xC9A6 : pc == 0xCC0D ? 0xCC45 : 0xCD81);
+}
+
+/* $83:CBD1 LDA $0DE1; BIT #$04: Gobi's sea abilities (Ebb, Eco...) work in battle only under water. The hack lets him use them
+ * anywhere (through a spell list of its own); here the original's command does. $CBD8 is the level check. */
+uint32 BofDeGobiFish(CpuState *cpu, uint32 pc24)
+{
+    (void)cpu;
+    return on() ? at(pc24, 0xCBD8) : 0;
 }
 
 /* $94:F5B8, the field cast of a healing spell (D = 0; $16 = the spell's place in the caster's list, $1A = the
@@ -643,9 +695,20 @@ uint32 BofDeFieldCast(CpuState *cpu, uint32 pc24)
     cpu->Y = caster;
     if (id == 7) return at(pc24, 0xF5D2);
     static const uint8 kHandler[][2] = {   /* spell, the original's handler slot */
-        { 0x00, 0 }, { 0x05, 1 }, { 0x09, 3 }, { 0x0A, 4 }, { 0x0B, 5 }, { 0x0D, 6 }, { 0x12, 7 }, { 0x13, 8 },
+        { 0x00, 0 }, { 0x05, 1 }, { 0x0A, 4 }, { 0x0B, 5 }, { 0x0D, 6 }, { 0x12, 7 }, { 0x13, 8 },
     };
     const int spell = list_spell(id, r[0x0016]);
+    if (spell == 0x33 || spell == 0x09 || spell == 0x4F) {   /* leave as the handlers do: A and carry say how it went */
+        const int ok = ryu_cast(cpu, spell);
+        if (ok) {   /* $94:F6CF: the caster pays ($18 = the spell's record) */
+            const uint16 ap = rd16(r, (uint16)(caster + 0x52)), cost = ap_cost(r, 0x8B9009u + rd16(r, 0x0018), caster);
+            const uint16 left = ap > cost ? (uint16)(ap - cost) : 0;
+            cpu->ram[(uint16)(caster + 0x52)] = (uint8)left; cpu->ram[(uint16)(caster + 0x53)] = (uint8)(left >> 8);
+        }
+        cpu->A = (uint16)((cpu->A & 0xFF00) | (ok ? 0xFF : 0x0D));
+        cpu->_flag_C = !ok;
+        return at(pc24, 0xF5D2);
+    }
     for (size_t k = 0; k < sizeof kHandler / sizeof kHandler[0]; k++)
         if (kHandler[k][0] == spell) {
             cpu->X = (uint16)(kHandler[k][1] * 2);
@@ -759,6 +822,7 @@ void BofDeBalanceOnMachineReady(void)
         0x84DE9Au, 0x84D2C1u, 0x84D13Eu, 0x84D139u, 0x84D1F1u, 0x84D21Du, 0x84D523u, 0x84D0E1u, 0x83D4A1u,
         0x80DE6Cu, 0x83AA0Eu, 0x87A77Au, 0x84D784u, 0x84CDEEu, 0x80E0D9u, 0x87CBB5u, 0x94F6D5u, 0x83CABBu,
         0x84D296u, 0x84D2CDu, 0x84D574u, 0x87A71Au, 0x83D614u, 0x84D79Bu, 0x87ED24u, 0x83CBF3u, 0x87CB31u, 0x87C9C8u, 0x94F5B8u,
+        0x87C890u, 0x87C987u, 0x87CC0Du, 0x87CD36u, 0x83CBD1u,
         0x87F637u, 0x87F753u, 0x87940Fu,   /* shared with the randomizer (src/bof_rando.c) */
     };
     for (size_t i = 0; i < sizeof kHooks / sizeof kHooks[0]; i++) arm(kHooks[i]);

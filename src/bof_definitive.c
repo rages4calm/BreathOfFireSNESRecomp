@@ -60,12 +60,21 @@
  * DEFINITIVE BALANCE (de_balance.txt): the hack's battle math, spells, enemy stats, gear and its effects, dragons,
  * and its gear in shops, chests and the flea market: src/bof_debalance.c.
  *
+ * DEFINITIVE LEVELS (de_levels.txt): the hack's EXP table ($8B:C000), growth per level and join records ($81:9608).
+ * Members who join later start at higher levels. The hack joins everyone with 0 EXP and lets its shared pool lift
+ * them; here they join with the EXP their level needs, so the switch also works without the pool.
+ *
+ * DEFINITIVE ART (de_art.txt): the hack's portraits, sprite touch-ups and palettes, read from the player's own patch
+ * (nothing of it is in this repository). The hack uploads its portraits, raw tiles, with its own code; here they go
+ * above the game's 1.5 MB ($B5:9000, $B5:A000) and the graphics table's two entries point there.
+ *
  * Diagnostics only (BOF_DE_PROBE): every object that loads with its type/flag, every object flag test.
  * mod_hooks and mod_operands in recomp/bank00, 02, 03, 04, 05, 07, 0a, 0b, 0f.cfg. */
 #include "bof_definitive.h"
 #include "bof_debalance.h"
 #include "bof_debalance_data.h"
 #include "bof_defx.h"
+#include "bof_lang.h"
 #include "bof_romedit.h"
 
 #include <stdio.h>
@@ -92,13 +101,19 @@ static const char *const kOffOnText[] = { "OFF", "ON" };
 static const char *const kOrder[] = { "original", "definitive" };
 static const char *const kOrderText[] = { "ORIGINAL", "DEFINITIVE" };
 
-enum { kBalance, kField, kFusion, kNgPlus, kOptions };
+static const char s_art_none[] = "NO .IPS FOUND";
+static const char *s_art_text[] = { "OFF", "ON" };
+
+enum { kBalance, kLevels, kField, kFusion, kNgPlus, kArt, kOptions };
 static Option s_opt[kOptions] = {
     { "de_balance.txt", "BOF_DE_BALANCE", "DEFINITIVE BALANCE",
-      "On: the hack's balance: element weaknesses, Wisdom boosts spells, its spell lists, enemy and gear stats, new gear, dragon AP costs. Dialogue unchanged; saves compatible.",
+      "On: the hack's balance: element weaknesses, Wisdom boosts spells, its spell lists, enemy and gear stats, new gear, dragon AP costs, Ryu's field spells. Saves compatible.",
+      kOffOn, kOffOnText, 0 },
+    { "de_levels.txt", "BOF_DE_LEVELS", "DEFINITIVE LEVELS",
+      "On: the hack's EXP table (high levels come much sooner), smaller gains per level for most, and higher levels for members who join later. Levels you have stay. Saves compatible.",
       kOffOn, kOffOnText, 0 },
     { "de_field.txt", "BOF_DE_FIELD", "DEFINITIVE FIELD CHANGES",
-      "On: Warp to Prima (early once Romero's basement is seen) and the sea floor; Bo fusions cross woods; Arad ripples; Camlon opens after the frog; no Scande trip. Saves OK.",
+      "On: Warp to Prima (early once Romero's basement is seen) and the sea floor; Bo fusions cross woods; Arad ripples; no Prima torches; desert tiles; Camlon opens after the frog; no Scande trip.",
       kOffOn, kOffOnText, 0 },
     { "de_fusion.txt", "BOF_DE_FUSION", "KARN FUSION ORDER",
       "Definitive: Karn's first fusion is Debo and the second Shin (names, looks and abilities). Change it while Karn is not fused. Saves stay compatible.",
@@ -106,11 +121,15 @@ static Option s_opt[kOptions] = {
     { "de_ngplus.txt", "BOF_DE_NGPLUS", "CONTINUE AFTER THE ENDING",
       "On: after the ending you are back in Drogen with your party, levels and items, and can keep playing and save. Dialogue unchanged; saves stay compatible.",
       kOffOn, kOffOnText, 0 },
+    { "de_art.txt", "BOF_DE_ART", "DEFINITIVE ART",
+      "On: the hack's portraits, sprite touch-ups and colours, read from its .ips in the languages folder. A screen already open changes when you open it again.",
+      kOffOn, s_art_text, 0 },
 };
 
 static int on(int k) { return s_opt[k].value == 1; }
 int BofDeFieldOn(void) { return on(kField); }
 int BofDeBalanceOn(void) { return on(kBalance); }
+int BofDeLevelsOn(void) { return on(kLevels); }
 int BofDeFusionOn(void) { return on(kFusion); }
 
 enum { kKaiserAt = 0x53C0, kKaiserMark = 0x4B };   /* 'K' */
@@ -271,6 +290,85 @@ void BofDefinitiveFillFusion(uint8_t *image, size_t size)
         memcpy(image + a, s_fusion_orig[i][sw ? 1 : 0], kFusionData[i].n);
         memcpy(image + b, s_fusion_orig[i][sw ? 0 : 1], kFusionData[i].n);
     }
+}
+
+/* ---- Levels, field data and art: more cartridge data (src/bof_romedit.c) ----------------------------------- */
+
+enum { kMaxLevelRuns = 512, kMaxFieldRuns = 16 };
+static uint8_t s_level_orig[kMaxLevelRuns][16], s_field_orig[kMaxFieldRuns][16];
+static int s_extra_saved;
+
+static void overlay(uint8_t *image, size_t size, const BofDeBytes *t, int n, uint8_t (*orig)[16], int is_on)
+{
+    for (int i = 0; i < n; i++) {
+        const uint32 o = image_off(t[i].pc24);
+        if (o + t[i].n > size) continue;
+        if (!s_extra_saved) memcpy(orig[i], image + o, t[i].n);
+        memcpy(image + o, is_on ? t[i].bytes : orig[i], t[i].n);
+    }
+}
+
+typedef struct ArtRange { uint32 from; uint16 n; } ArtRange;   /* in the original's own places */
+static const ArtRange kArtRange[] = {
+    { 0x8F860E, 0x0A }, { 0x8F8C9A, 0x02 }, { 0x8F9406, 0x82 }, { 0x8FC032, 0x03 }, { 0x8FC08C, 0x30 },
+    { 0x8FC4A2, 0x1E }, { 0x8FCDAC, 0x04 }, { 0x8FCF16, 0x07 },                               /* palettes */
+    { 0x95C66C, 0x4C9 }, { 0xA5D46C, 0x6A }, { 0xA6B96C, 0x03 }, { 0xA6BDE1, 0x39 }, { 0xA6BEA1, 0x39 },
+    { 0xA6C0A0, 0x38 }, { 0xA0B960, 0x38 },                                                   /* tiles */
+};
+enum { kArtRanges = (int)(sizeof kArtRange / sizeof kArtRange[0]), kArtMax = 0x900,
+       kFaces = 0x70000, kFacesBytes = 0x1200,   /* $8E:8000 in the hack: the eight, then grown-up Nina */
+       kFacesTo = 0x1A9000,                               /* $B5:9000 and $B5:A000 */
+       kFacesEntry = 0x100005, kNinaEntry = 0x100208 };   /* $A0:8000 + 5 * record 1 and 0x68 */
+static uint8_t s_art_new[kArtMax], s_art_orig[kArtMax], s_faces[kFacesBytes], s_entry_orig[2][5];
+static int s_art = -1;   /* -1 not looked for, 0 no patch, 1 read */
+
+static void read_art(void)
+{
+    size_t size = 0;
+    uint8_t *de = BofLangDefinitiveImage(&size);
+    s_art = 0;
+    if (de && size > 0x180000u) {
+        size_t at_ = 0;
+        for (int i = 0; i < kArtRanges; at_ += kArtRange[i].n, i++)
+            memcpy(s_art_new + at_, de + image_off(kArtRange[i].from), kArtRange[i].n);
+        memcpy(s_faces, de + kFaces, kFacesBytes);
+        s_art = 1;
+    } else
+        fprintf(stderr, "[de] no Definitive Edition 4.1 patch in the languages folder: the art stays the original's\n");
+    free(de);
+    s_art_text[1] = s_art ? "ON" : s_art_none;
+}
+
+static void fill_art(uint8_t *image, size_t size)
+{
+    size_t at_ = 0;
+    if (!s_extra_saved) {
+        for (int i = 0; i < kArtRanges; at_ += kArtRange[i].n, i++)
+            memcpy(s_art_orig + at_, image + image_off(kArtRange[i].from), kArtRange[i].n);
+        memcpy(s_entry_orig[0], image + kFacesEntry, 5);
+        memcpy(s_entry_orig[1], image + kNinaEntry, 5);
+        at_ = 0;
+    }
+    if (on(kArt) && s_art != 1) read_art();   /* asked again each time it is turned on: the patch may be there now */
+    const int want = on(kArt) && s_art == 1;
+    for (int i = 0; i < kArtRanges; at_ += kArtRange[i].n, i++)
+        memcpy(image + image_off(kArtRange[i].from), (want ? s_art_new : s_art_orig) + at_, kArtRange[i].n);
+    /* The portraits need the memory above the game's 1.5 MB, which some translations fill. */
+    Cart *cart = g_snes->cart;
+    const int faces = want && !BofLangExpanded() && size <= kFacesTo && cart->romSize >= kFacesTo + kFacesBytes;
+    if (faces) memcpy(cart->rom + kFacesTo, s_faces, kFacesBytes);
+    static const uint8_t kEntry[2][5] = { { 0x00, 0x90, 0xB5, 0x00, 0x10 }, { 0x00, 0xA0, 0xB5, 0x00, 0x02 } };
+    memcpy(image + kFacesEntry, faces ? kEntry[0] : s_entry_orig[0], 5);
+    memcpy(image + kNinaEntry, faces ? kEntry[1] : s_entry_orig[1], 5);
+}
+
+void BofDefinitiveFillExtras(uint8_t *image, size_t size)
+{
+    if (size < 0x180000u) return;
+    overlay(image, size, kBofDeLevels, kBofDeLevelsCount < kMaxLevelRuns ? kBofDeLevelsCount : kMaxLevelRuns, s_level_orig, on(kLevels));
+    overlay(image, size, kBofDeField, kBofDeFieldCount < kMaxFieldRuns ? kBofDeFieldCount : kMaxFieldRuns, s_field_orig, on(kField));
+    fill_art(image, size);
+    s_extra_saved = 1;
 }
 
 /* $8A:E2B0 JMP ($E2B4,X) (X = fusion slot * 2): the members each fusion needs on the field. Slots 0 and 1 exchange. */
@@ -487,7 +585,8 @@ static void opt_set(void *ud, int value)
     Option *o = (Option *)ud;
     if (value < 0 || value > 1) return;
     o->value = value;
-    if (o == &s_opt[kField]) apply_field();
+    if (o == &s_opt[kField]) { apply_field(); BofRomEditRequest(); }
+    if (o == &s_opt[kLevels] || o == &s_opt[kArt]) BofRomEditRequest();
     if (o == &s_opt[kFusion]) apply_fusion();
     if (o == &s_opt[kBalance]) { BofDeBalanceApply(); BofDefxApplyCaps(); }
     if (o == &s_opt[kNgPlus]) { BofDeBalanceRequestRecalc(); s_kpal_pending = 1; }   /* Kaiser's stats and colours */

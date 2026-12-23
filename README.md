@@ -171,8 +171,12 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 
 ### Definitive Edition switches (all off by default)
 Inspired by the **Breath of Fire Definitive Edition** fan hack, reimplemented as switches on the original
-game. Its rewritten story and dialogue are not included; place and character names stay original. Details
-in [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
+game. Its rewritten story and its art are optional too, read from your own copy of the hack. Details in
+[docs/DEFINITIVE.md](docs/DEFINITIVE.md).
+- **The rewritten script:** add the hack's 4.1 `.ips` on the Companion's Language page and pick **English,
+  Definitive Edition script**. It uses your normal saves.
+- **Definitive art:** the hack's portraits, sprite touch-ups and colours, from the same `.ips`.
+- **Definitive levels:** its faster EXP table, its stat growth, and higher levels for members who join later.
 - **Definitive names:** full item, gear and enemy names (Antidote, Moontear, MultiVit...) instead of the
   original abbreviations, and gear named with a type icon (sword, bow, shield, helmet...) plus a word,
   drawn in the game's own font.
@@ -260,7 +264,7 @@ in full the first time it runs (and again after each update). Later starts take 
 
 **Is it the Definitive Edition hack?** No, but its ideas are here as optional switches: full item and enemy
 names, the balance changes, the field changes, Karn's fusion order and New Game+ with Kaiser Ryu. The hack's
-rewritten story text is not used. See [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
+rewritten story and its art work too, from your own copy of the hack. See [docs/DEFINITIVE.md](docs/DEFINITIVE.md).
 
 **Does my controller work? Can I swap A and B?** Any controller SDL knows works, including Xbox, PlayStation,
 Switch and handhelds like the ROG Ally or Steam Deck in Windows, plugged in at any time. Every button and key
@@ -291,8 +295,8 @@ battle interface changes; sprites, music and the rest of the game stay SNES. See
 **Are there item descriptions?** Yes. Pick **?** (Help) in the item menu to see what an item does, with the
 accessory effects spelled out (e.g. ATK +10). With **Definitive names** on, items also have full names.
 
-**Is there an English retranslation?** No. The English script is the original, untouched (the Definitive
-Edition's rewritten dialogue is deliberately left out). Fan translations into Portuguese, Spanish, French and
+**Is there an English retranslation?** There is a rewritten one. The English script is the original by default;
+the Definitive Edition's rewritten dialogue is a Language choice if you have the hack's 4.1 `.ips`. Fan translations into Portuguese, Spanish, French and
 Italian can be applied from your own patch ([docs/LANGUAGES.md](docs/LANGUAGES.md)).
 
 **Does it change the story or the game's difficulty?** Not unless you turn something on. With every switch
@@ -399,7 +403,8 @@ This project stands on other people's work. Thank you to all of them.
 **Fan work used or reimplemented**
 - [Breath of Fire Definitive Edition](https://www.romhacking.net/hacks/7597/), the fan hack (built on the
   *War of the Goddess* hack) whose item, gear and enemy names, gear icons and gameplay ideas the
-  Definitive switches reimplement. Its rewritten script is not used.
+  Definitive switches reimplement. Its rewritten script and art are not included: the game reads them from
+  your own copy of the patch if you choose them.
 - **GBA battle UI (optional):** the look of *Breath of Fire* for Game Boy Advance (Capcom, 2001), read at
   runtime from **your own** Breath of Fire (USA) GBA ROM. No GBA data is included. Asset locations were worked
   out with the help of [Normmatt/bof](https://github.com/Normmatt/bof), the GBA disassembly, as a research reference.

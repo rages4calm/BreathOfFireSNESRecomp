@@ -23,8 +23,13 @@ for the immediates, the record layout for the tables), so a different patch or R
 
 Enemy +$08: the hack makes the enemy's id its element row and stops using the type (low nibble); the original's
 armour guard ($90:FD5E) still reads the type, so the type nibble is kept and only the flags nibble is taken.
-Spell lists: Ryu's (field white magic) and Gobi's (fish forms cast as spells) need features of their own, so those
-two keep the original "none" entry; Bo, Nina, Ox, Mogu and Deis get the hack's lists."""
+Spell lists: Gobi's (his fish forms cast as spells) keeps the original "none" entry, because the original already has a
+command for those forms; Ryu (field only), Bo, Nina, Ox, Mogu and Deis get the hack's lists.
+
+  kBofDeLevels    "Definitive levels": the EXP table and the growth per level ($8B:C000-$CA9F) and the join records
+                  ($81:9608 + 48n, not the names). The hack joins members with 0 EXP and lets its EXP pool fill it in;
+                  here a member joins with the EXP their level needs on the hack's table.
+  kBofDeField     "Definitive field changes": Prima's torch objects and the desert's bad tiles."""
 import sys
 
 rom = bytearray(open(sys.argv[1], 'rb').read()); van = bytes(rom)
@@ -56,6 +61,10 @@ for e in range(128):
 for s in range(0x50):
     a = 0x8B900C + 17 * s
     for k in range(8, 17): put(a + k, de[off(a + k)])
+# Three of Ryu's field spells: the original's names for these slots are "MP MAX", "Bomb" and "Cura3".
+for s, name in ((0x33, 'Purify'), (0x4F, 'Smoke'), (0x09, 'Vitalize')):
+    enc = bytes((0xC1 + ord(c) - 65) if c.isupper() else (0x81 + ord(c) - 97) for c in name).ljust(8, b'\0')
+    for k in range(8): put(0x8B900C + 17 * s + k, enc[k])
 
 # ---- spell lists: the hack's lists, in the original layout ------------------------------------------------------
 # Readers ($83:F2F8): X = low byte of the word at $8B:AF80 + 2*id, minus $80; count at $8B:AF7F + X, list after it.
@@ -69,7 +78,7 @@ for c in range(8):
     lists[c] = list(de[off(0xAF9F00 + x):off(0xAF9F00 + x) + n])
 cur = 0xAF96
 for c in range(8):
-    if c in (0, 4) or not lists[c]: ptr = NONE                    # Ryu, Gobi, Karn: the original "none"
+    if c == 4 or not lists[c]: ptr = NONE                         # Gobi, Karn: the original "none"
     else:
         put(0x8B0000 | cur, len(lists[c]))
         for k, s in enumerate(lists[c]): put(0x8B0000 | (cur + 1 + k), s)
@@ -96,10 +105,38 @@ for base, cnt in ((0x8B9706, 9), (0x8B97BD, 4)):
 assert rd(van, 0x87C887, 9) == bytes([7, 10, 12, 20, 27, 30, 40, 50, 60])
 for k in range(9): put(0x87C887 + k, de[off(0x87C887 + k)])
 
-runs = []
-for a in sorted(overlay):
-    if runs and runs[-1][0] + len(runs[-1][1]) == a and len(runs[-1][1]) < 16: runs[-1][1].append(overlay[a])
-    else: runs.append([a, [overlay[a]]])
+def as_runs(bytes_at):
+    out = []
+    for a in sorted(bytes_at):
+        if out and out[-1][0] + len(out[-1][1]) == a and len(out[-1][1]) < 16: out[-1][1].append(bytes_at[a])
+        else: out.append([a, [bytes_at[a]]])
+    return out
+runs = as_runs(overlay)
+
+# ---- levels: EXP table, growth, join records --------------------------------------------------------------------
+levels = {}
+for a in range(0x8BC000, 0x8BCAA0):
+    if van[off(a)] != de[off(a)]: levels[a] = de[off(a)]
+assert van[off(0x8BCAA0)] == de[off(0x8BCAA0)]
+for n in range(13):
+    a = 0x819608 + 48 * n
+    lv = de[off(a + 0x0A)]
+    who = {11: 2, 12: 7}.get(n, n)                # 11 and 12 are Nina and Deis at Lv 99
+    for k in range(8, 48):
+        d = de[off(a + k)]
+        if k in (0x14, 0x15, 0x16):               # EXP: what this level needs, on the hack's table
+            need = int.from_bytes(rd(de, 0x8BC000 + who * 0x126 + 3 * (lv - 2), 3), 'little') if who < 8 and lv > 1 else 0
+            d = need >> 8 * (k - 0x14) & 0xFF
+        if van[off(a + k)] != d: levels[a + k] = d
+level_runs = as_runs(levels)
+
+# ---- field: Prima's torches, the desert's tile attributes -------------------------------------------------------
+field = {}
+for lo, hi in ((0x8AB343, 0x8AB348), (0x8ABF1C, 0x8ABF1D), (0xACCE82, 0xACCE87), (0xACCED3, 0xACCEE0)):
+    assert rd(van, lo - 1) == rd(de, lo - 1) and rd(van, hi) == rd(de, hi)
+    for a in range(lo, hi):
+        if van[off(a)] != de[off(a)]: field[a] = de[off(a)]
+field_runs = as_runs(field)
 
 # ---- immediate operands -----------------------------------------------------------------------------------------
 # (pc, opcode, width, what): the original's opcode is checked, and the hack's byte(s) at the same place are taken.
@@ -128,6 +165,9 @@ for pc, opc, wd, what in OPS:
     d = int.from_bytes(de[off(pc) + 1:off(pc) + 1 + wd], 'little')
     assert v != d, '$%06X: the hack does not change it' % pc
     ops.append((pc, d, v, what))
+# The Slab (item effect $0B): the hack re-points its table entry ($84:CC9B) from the 60 HP heal to the 100 HP one.
+assert w16(van, 0x84CC9B) == 0xCD4E and w16(de, 0x84CC9B) == 0xCF35 and rd(van, 0x84CD4E, 3) == b'\xA2\x3C\0' and rd(de, 0x84CF35, 3) == b'\xA2\x64\0'
+ops.append((0x84CD4E, 0x64, 0x3C, 'Slab: heals 60 -> 100'))
 
 # ---- element tables ($B4:A280 enemies by id, $B4:A680 party rows) -----------------------------------------------
 enemy_el = [list(rd(de, 0xB4A280 + 8 * e, 8)) for e in range(128)]
@@ -160,7 +200,9 @@ with open(sys.argv[3], 'w', newline='\n') as f:
     W = f.write
     W('/* Generated by tools/defx/gen_balance.py from the Definitive Edition 4.1 patch. Do not edit. */\n')
     W('#include "bof_debalance_data.h"\n\nconst BofDeBytes kBofDeOverlay[] = {\n')
-    for a, b in runs: W('    { 0x%06X, %d, { %s } },\n' % (a, len(b), ', '.join('0x%02X' % x for x in b)))
+    def table(rr):
+        for a, b in rr: W('    { 0x%06X, %d, { %s } },\n' % (a, len(b), ', '.join('0x%02X' % x for x in b)))
+    table(runs)
     W('};\nconst int kBofDeOverlayCount = %d;\n\nconst BofDeOp kBofDeOps[] = {\n' % len(runs))
     for pc, d, v, what in ops: W('    { 0x%06X, 0x%04X },   /* %s (was 0x%X) */\n' % (pc, d, what, v))
     W('};\nconst int kBofDeOpCount = %d;\n\n' % len(ops))
@@ -181,4 +223,7 @@ with open(sys.argv[3], 'w', newline='\n') as f:
     W('\n/* Ryu as Kaiser: field palette ($8F:DB40 in the hack) and battle palette ($8F:DE00), 16 colours each. */\n')
     for name, k in zip(('kBofDeKaiserField', 'kBofDeKaiserBattle'), kaiser):
         W('const uint8_t %s[32] = { %s };\n' % (name, ', '.join('0x%02X' % x for x in k)))
-print(len(overlay), 'bytes in', len(runs), 'runs;', len(ops), 'operands;', len(shops), 'shop rows;', len(flea), 'flea words;', len(chests), 'chests')
+    for name, rr in (('kBofDeLevels', level_runs), ('kBofDeField', field_runs)):
+        W('\nconst BofDeBytes %s[] = {\n' % name); table(rr)
+        W('};\nconst int %sCount = %d;\n' % (name, len(rr)))
+print(len(levels), 'level bytes;', len(field), 'field bytes;', len(overlay), 'bytes in', len(runs), 'runs;', len(ops), 'operands;', len(shops), 'shop rows;', len(flea), 'flea words;', len(chests), 'chests')

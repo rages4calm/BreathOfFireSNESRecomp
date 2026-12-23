@@ -48,6 +48,7 @@
 #include "bof_fieldguide.h"
 #include "common_cpu_infra.h"
 #include "common_rtl.h"
+#include "bof_definitive.h"
 #include "host_paths.h"
 #include "snes_settings_menu.h"
 #include "snes/snes.h"
@@ -123,7 +124,7 @@ static void build_row(void)
 
 uint32 BofNinaExp(CpuState *cpu, uint32 pc24)
 {
-    if (s_opt[kNinaExp].value != 1) return 0;
+    if (s_opt[kNinaExp].value != 1 || BofDeLevelsOn()) return 0;   /* the hack's table has its own row for her */
     if (s_row_ok < 0) build_row();
     if (s_row_ok != 1) return 0;
     const unsigned x = cpu->X, base = kNina * 0x126;
@@ -146,7 +147,7 @@ uint32 BofNinaExp(CpuState *cpu, uint32 pc24)
 uint32_t BofGameDataExpForNext(int ch, int level)
 {
     if (ch < 0 || ch > 7 || level < 1 || level >= 99) return 0;
-    if (ch == kNina && s_opt[kNinaExp].value == 1) {
+    if (ch == kNina && s_opt[kNinaExp].value == 1 && !BofDeLevelsOn()) {
         if (s_row_ok < 0) build_row();
         if (s_row_ok == 1) return s_row[level - 1];
     }

@@ -221,6 +221,7 @@ static void BofOnStateLoaded(int source)
     BofStatsOnStateLoaded(source);
     BofFieldGuideOnStateLoaded(source);
     BofDefxNamesAfterStateLoad();
+    BofLangAfterStateLoad();
 }
 
 static const SnesDesktopHostGame kGameHost = {

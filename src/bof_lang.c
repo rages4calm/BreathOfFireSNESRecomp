@@ -34,6 +34,7 @@
 #include "achievements/snes_ra.h"
 #include "sha256.h"
 #include "snes/snes.h"
+#include "snes/ppu.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -181,6 +182,22 @@ static size_t install_script(uint8_t *rom, size_t rom_size, const uint8_t *image
         for (int k = 0; k < kScriptNames[t].count; ++k, taken += 8)
             memcpy(rom + kScriptNames[t].off + (size_t)(k * kScriptNames[t].stride),
                    image + kScriptNames[t].off + (size_t)(k * kScriptNames[t].stride), 8);
+    /* The bags of money (items 0-7, "150GP"): Zenny in the script. */
+    for (int k = 0; k < 8; ++k) {
+        uint8_t *p = rom + 0x13F200 + 14 * k, d[4];
+        int n = 0;
+        while (n < 4 && p[n] >= '0' && p[n] <= '9') { d[n] = p[n]; ++n; }
+        if (!n || p[n] != 0xC7 || p[n + 1] != 0xD0) continue;
+        memset(p, 0, 8);
+        memset(p, 0x7F, 6);
+        memcpy(p + 4 - n, d, (size_t)n);
+        p[4] = 0xDA;
+    }
+    /* The status sheet's EXP line is relabelled Next, because the hack prints the EXP still needed there. The game
+     * prints the total, and this port has its own NEXT row (src/bof_menuinfo.c): the line stays EXP. */
+    static const uint8_t next[4] = { 0xCE, 0x85, 0x98, 0x94 }, exp[4] = { 0xC5, 0xD8, 0xD0, 0x7F };
+    for (size_t at = 0x580C0; at < 0x580F0; ++at)
+        if (!memcmp(rom + at, next, 4)) { memcpy(rom + at, exp, 4); break; }
     static const uint8_t entry[5] = { 0x00, 0x80, 0xB5, 0x00, 0x10 };
     memcpy(rom + kLabelsTo, image + kLabelsFrom, kLabelsBytes);
     memcpy(rom + kLabelsEntry, entry, sizeof entry);
@@ -387,6 +404,14 @@ static uint8_t *find_language_image(const BofLanguage *lang, size_t *out_size)
     return found;
 }
 
+uint8_t *BofLangDefinitiveImage(size_t *size)
+{
+    if (!g_stock) return NULL;
+    for (int i = 0; i < kLanguageCount; ++i)
+        if (kLanguages[i].script) return find_language_image(&kLanguages[i], size);
+    return NULL;
+}
+
 static int skipped(const BofLanguage *lang, size_t off)
 {
     for (int i = 0; i < lang->skip_count; ++i)
@@ -475,8 +500,33 @@ void BofLangApply(void)
     set_status("%s (%s bytes of data)", lang->name, bytes);
 }
 
+/* The game uploads its letters (tile t from $A4:C740 + 16t, or $A4:C640 + 16t from $100 on) twice, as 2bpp tiles at
+ * VRAM word $4000 and as the low planes of 4bpp tiles at word 0 (battle menus), once, at boot; later loads touch only a few of them. A save state made in another language brings that language's
+ * letters along, and the text would be drawn with them until the next boot. So each tile of a loaded state that is
+ * still the original's letter gets this language's. A tile that holds anything else is the game's and stays. */
+void BofLangAfterStateLoad(void)
+{
+    if (!g_active || !g_stock || !g_ppu || !g_snes || !g_snes->cart || g_stock_size < 0x126640) return;
+    const uint8_t *rom = g_snes->cart->rom;
+    int hits = 0;
+    for (int t = 0x10; t < 0x200; ++t) {
+        const size_t at = (t >= 0x100 ? 0x124640u : 0x124740u) + 16u * (size_t)t;
+        if (!memcmp(g_stock + at, rom + at, 16)) continue;
+        for (int copy = 0; copy < 2; ++copy) {
+            uint16_t *v = &g_ppu->vram[copy ? 16 * t : 0x4000 + 8 * t];
+            int same = 1;
+            for (int y = 0; same && y < 8; ++y) same = v[y] == (uint16_t)(g_stock[at + 2 * y] | g_stock[at + 2 * y + 1] << 8);
+            if (!same) continue;
+            for (int y = 0; y < 8; ++y) v[y] = (uint16_t)(rom[at + 2 * y] | rom[at + 2 * y + 1] << 8);
+            ++hits;
+        }
+    }
+    if (hits) fprintf(stderr, "[lang] state from the original English: %d letter tiles replaced\n", hits);
+}
+
 const char *BofLangCode(void) { return g_active && !g_active->script ? g_active->code : "en"; }
 int BofLangScript(void) { return g_active && g_active->script; }
+int BofLangExpanded(void) { return g_active && g_active->expanded; }
 const char *BofLangStatus(void) { return g_status; }
 
 /* ---- After the machine exists (host hook on_machine_ready) ---------------------------------------------- */

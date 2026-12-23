@@ -17,5 +17,9 @@ extern const BofDeWord kBofDeFlea[];    /* key: the bank-$81 address of the word
 extern const int kBofDeFleaCount;
 extern const BofDeWord kBofDeChest[];   /* key: the chest record offset X ($8A:A000 + X + 4 is its item word) */
 extern const int kBofDeChestCount;
+extern const BofDeBytes kBofDeLevels[];   /* Definitive levels: EXP table, growth, join records */
+extern const int kBofDeLevelsCount;
+extern const BofDeBytes kBofDeField[];    /* Definitive field changes: Prima's torches, the desert's tiles */
+extern const int kBofDeFieldCount;
 extern const uint8_t kBofDeKaiserField[32];    /* Ryu's Kaiser palettes ("Continue after the ending") */
 extern const uint8_t kBofDeKaiserBattle[32];

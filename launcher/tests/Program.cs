@@ -468,7 +468,7 @@ try
     Check(snapshot.Values["play.shared_exp"].GetString() == "on" && snapshot.Values["play.uncap"].GetString() == "on" && snapshot.Values["play.party_rotate"].GetString() == "on", "gameplay switches read back");
 
     // ---- Definitive Edition switches (src/bof_definitive.c) and the new choices of shared EXP and party rotate
-    Check(snapshot.Values["play.de_field"].GetString() == "off" && snapshot.Values["play.de_fusion"].GetString() == "original" && snapshot.Values["play.de_ngplus"].GetString() == "off" && snapshot.Values["play.de_balance"].GetString() == "off", "Definitive switches default to the original");
+    Check(snapshot.Values["play.de_field"].GetString() == "off" && snapshot.Values["play.de_fusion"].GetString() == "original" && snapshot.Values["play.de_ngplus"].GetString() == "off" && snapshot.Values["play.de_balance"].GetString() == "off" && snapshot.Values["play.de_levels"].GetString() == "off" && snapshot.Values["play.de_art"].GetString() == "off", "Definitive switches default to the original");
     values = snapshot.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
     values["play.shared_exp"] = OptionValue.From("pool");
     values["play.party_rotate"] = OptionValue.From("lr");
@@ -476,9 +476,11 @@ try
     values["play.de_fusion"] = OptionValue.From("definitive");
     values["play.de_ngplus"] = OptionValue.From("on");
     values["play.de_balance"] = OptionValue.From("on");
+    values["play.de_levels"] = OptionValue.From("on");
+    values["play.de_art"] = OptionValue.From("on");
     adapter.ApplySettings(profile, values, snapshot.Revision);
     Check(File.ReadAllText(Path.Combine(game, "shared_exp.txt")).Trim() == "pool" && File.ReadAllText(Path.Combine(game, "party_rotate.txt")).Trim() == "lr", "pool and L and R written");
-    Check(File.ReadAllText(Path.Combine(game, "de_field.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_fusion.txt")).Trim() == "definitive" && File.ReadAllText(Path.Combine(game, "de_ngplus.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_balance.txt")).Trim() == "on", "Definitive words written");
+    Check(File.ReadAllText(Path.Combine(game, "de_field.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_fusion.txt")).Trim() == "definitive" && File.ReadAllText(Path.Combine(game, "de_ngplus.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_balance.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_levels.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_art.txt")).Trim() == "on", "Definitive words written");
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values["play.shared_exp"].GetString() == "pool" && snapshot.Values["play.party_rotate"].GetString() == "lr" && snapshot.Values["play.de_field"].GetString() == "on"
         && snapshot.Values["play.de_fusion"].GetString() == "definitive" && snapshot.Values["play.de_ngplus"].GetString() == "on" && snapshot.Values["play.de_balance"].GetString() == "on", "Definitive switches read back");

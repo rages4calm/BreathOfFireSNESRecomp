@@ -13,8 +13,10 @@ already has: nothing translated ships with this project.
    LANGUAGE. It takes effect the next time the game starts. The choice is kept in `language.txt` in the data folder; the
    `BOF_LANG=<code>` environment variable overrides it for one run.
 3. Each language keeps its own battery save and save states: English in `saves/`, the others in
-   `saves/<code>/`. A translation stores names in its own letter codes, so saves are never shared.
-4. RetroAchievements are for the English game. In another language they're off for that session, and the
+   `saves/<code>/`. A translation stores names in its own letter codes, so saves are never shared. The Definitive
+   Edition script is the exception: it is English with the same letter codes, so it uses `saves/`.
+4. RetroAchievements are for the original English game. In another language, and with the Definitive Edition script,
+   they're off for that session, and the
    settings menu says why.
 
 | Code | Language | Translation | Patch |
@@ -25,6 +27,7 @@ already has: nothing translated ships with this project.
 | `fr` | French | Terminus Traduction, pre-final | `BofFr.ips` |
 | `it` | Italian, everything translated | Clomax, v1.0 A | `Breath of Fire (U) [!] - A.ips` |
 | `it-b` | Italian, item/spell/enemy names in English | Clomax, v1.0 B | `Breath of Fire (U) [!] - B.ips` |
+| `en-definitive` | English, rewritten | the script of Breath of Fire Definitive Edition 4.1 | `Breath of Fire Definitive Edition 4.1.ips` |
 
 A patch is recognised by what it produces, not by its file name. Every patch is tried both for a plain ROM and for
 one with a 512-byte copier header, since releases of one translation differ: Hexagon's own `BoFBR1.1.ips` (2001,
@@ -68,6 +71,21 @@ At start-up, during the title's initialization and before the console reset:
    and native share of time on the Lua route went from 81.96% (English) to 81.10-81.12%. Since that version they
    stay native: with each of the four languages the boot log says `native bodies
    invalidated by the language: 0` and `excluded=0` (checked 2026-12-20).
+
+## The Definitive Edition script
+
+Only text comes from the hack's patch, never its code (`install_script` in `src/bof_lang.c`). The hack's gameplay
+changes are separate switches: see [DEFINITIVE.md](DEFINITIVE.md).
+
+- The hack keeps the game's message numbers, control codes and dictionary, but moves the messages to `$B0:9500`-
+  `$B4:9C9F` with 24-bit pointers at `$B0:8000`, and rewrote the four routines that look a message up. Those routines
+  stay the original's here. A hook at the end of each (`$80:B51E`, `$80:B5E7`, `$80:BC07`, `$83:D5C0`) puts the
+  script's address in place of the one just read.
+- The font, the letter-to-tile map, menu text and the 8-letter names inside the records come along. The other bytes of
+  those records are game rules and stay.
+- The field menu's picture labels go to `$B5:8000`, and the graphics table's entry for them points there.
+- If any part cannot be installed, the whole script is taken back and the game plays in its original English.
+- Native code stays native: the boot log says `excluded=0`.
 
 ## Verification (2026-12-15)
 

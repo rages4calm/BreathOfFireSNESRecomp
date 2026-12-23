@@ -10,6 +10,8 @@
 void BofDefinitiveOnMachineReady(void);
 int BofDeFieldOn(void);    /* Definitive field changes: Prima is warp slot 15 */
 int BofDeFusionOn(void);   /* Karn fusion order: Definitive */
+void BofDefinitiveFillExtras(uint8_t *image, size_t size);   /* src/bof_romedit.c: levels, field data, art */
+int BofDeLevelsOn(void);   /* Definitive levels: the hack's EXP table, growth and join levels */
 int BofDeBalanceOn(void);  /* Definitive balance (src/bof_debalance.c) */
 int BofDeKaiserSet(const uint8_t *ram);                  /* Kaiser unlocked: $7E:53C0 == 'K' (set by the ending) */
 int BofDeKaiser(const uint8_t *ram, uint16_t blk);       /* blk is Ryu's block, Kaiser unlocked, the switch on */

@@ -11,6 +11,7 @@
  * When: at machine ready (before any guest code runs) and at a frame boundary after a switch changed, never from
  * the settings menu's callback or a hook, which can run with native frames on the stack. */
 #include "bof_romedit.h"
+#include "bof_definitive.h"
 
 #include <stdio.h>
 
@@ -31,6 +32,7 @@ static int commit(const char *why)
     BofDefxFillNames(edit.data, edit.size);           /* first: the gear names follow whether these are on */
     BofDeBalanceFillImage(edit.data, edit.size);
     BofDefinitiveFillFusion(edit.data, edit.size);
+    BofDefinitiveFillExtras(edit.data, edit.size);
     const uint64_t before = snes_loaded_image_generation();
     const int ok = snes_image_edit_commit(&edit);
     snes_image_edit_cancel(&edit);
