@@ -682,6 +682,44 @@ try
     configuration = adapter.ImportExisting(profile)!;
     Check(configuration.DefaultProfile.BindingsFor("bof.rotate")[0].Control == PhysicalControl.RightTrigger && configuration.DefaultProfile.BindingsFor("bof.rotate_back").Count == 0, "party rotate pads read back");
 
+    // ---- controller shortcuts: the default pairs stay the host's own; any other button goes to [GamepadMap]
+    string Line(string key)   // [KeyMap] has the same names for the keyboard
+    {
+        var document = IniDocument.FromBytes(File.ReadAllBytes(Path.Combine(game, "config.ini")));
+        return (document.Get("GamepadMap", key) ?? document.Get("Controller", key)) is { } value ? key + "=" + value.Replace(" ", "") : "";
+    }
+    string Bound(string id) => string.Join(",", configuration.DefaultProfile.BindingsFor(id));
+    void Bind(string id, PadBinding? pad) => configuration.DefaultProfile.Bindings[id] = pad is null ? new() : new() { pad.ToString() };
+    void Save() { adapter.ExportToRuntime(profile, configuration); configuration = adapter.ImportExisting(profile)!; }
+    var selectL = new PadBinding(PhysicalControl.LeftShoulder, PhysicalControl.Back);
+    var selectR3 = new PadBinding(PhysicalControl.RightStickPress, PhysicalControl.Back);
+    Check(Bound("bof.pad.settings") == selectL.ToString() && Bound("bof.pad.rewind") == selectR3.ToString() && Bound("bof.pad.turbo") == "" && Bound("bof.pad.states") == new PadBinding(PhysicalControl.RightShoulder, PhysicalControl.Back).ToString(), "shortcut defaults: Select+L, Select+R3, Select+R");
+    Check(Line("SettingsGesture") == "SettingsGesture=Select+L" && Line("RewindGesture") == "RewindGesture=Select+R3" && Line("SettingsMenu") == "" && Line("Rewind") == "" && Line("SaveStateMenuPad") == "SaveStateMenuPad=2040" && Line("SaveStateMenu") == "", "default shortcuts stay the game's own pairs");
+    Bind("bof.pad.turbo", new(PhysicalControl.RightTrigger));
+    Bind("bof.pad.rewind", new(PhysicalControl.LeftTrigger));
+    Bind("bof.pad.settings", new(PhysicalControl.Start, PhysicalControl.Back));
+    Bind("bof.pad.states", new(PhysicalControl.North, PhysicalControl.Back));
+    Bind("bof.pad.fieldguide", new(PhysicalControl.RightStickPress));
+    Save();
+    Check(Line("Turbo") == "Turbo=R2" && Line("Rewind") == "Rewind=L2" && Line("SettingsMenu") == "SettingsMenu=Back+Start" && Line("SaveStateMenu") == "SaveStateMenu=Back+Y" && Line("Action1Pad") == "Action1Pad=9", "shortcuts written for the game");
+    Check(Line("SettingsGesture") == "SettingsGesture=none" && Line("RewindGesture") == "RewindGesture=none" && Line("SaveStateMenuPad") == "SaveStateMenuPad=-1", "a changed shortcut switches the old pair off");
+    Check(Bound("bof.pad.turbo") == new PadBinding(PhysicalControl.RightTrigger).ToString() && Bound("bof.pad.settings") == new PadBinding(PhysicalControl.Start, PhysicalControl.Back).ToString()
+        && Bound("bof.pad.fieldguide") == new PadBinding(PhysicalControl.RightStickPress).ToString(), "shortcuts read back");
+    Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle1));
+    var refused = false;
+    try { adapter.ExportToRuntime(profile, configuration); } catch (InvalidOperationException) { refused = true; }
+    Check(refused && Line("Turbo") == "Turbo=R2", "a button the game cannot read is refused and nothing is written");
+    foreach (var id in new[] { "bof.pad.turbo", "bof.pad.rewind", "bof.pad.settings", "bof.pad.states", "bof.pad.fieldguide" }) Bind(id, null);
+    Save();
+    Check(Line("Turbo") == "" && Line("Rewind") == "" && Line("RewindGesture") == "RewindGesture=none" && Line("Action1Pad") == "Action1Pad=0" && Bound("bof.pad.rewind") == "" && Bound("bof.pad.states") == "" && Line("SaveStateMenuPad") == "SaveStateMenuPad=-1", "cleared shortcuts stay cleared");
+    Bind("bof.pad.settings", selectL); Bind("bof.pad.rewind", selectR3);
+    Bind("snes.l", new(PhysicalControl.LeftTrigger));
+    Save();
+    Check(Line("SettingsMenu") is "SettingsMenu=Back+Lb" or "SettingsMenu=Back+L1", "Select+L follows the button on the pad when SNES L is moved");
+    Bind("snes.l", new(PhysicalControl.LeftShoulder));
+    Save();
+    Check(Line("SettingsMenu") == "" && Line("SettingsGesture") == "SettingsGesture=Select+L", "back to the game's own pair");
+
     // ---- live controllers: the Controllers page reads pads through SDL3.dll in the game folder (CMakeLists.txt builds
     // it from the game's own static SDL3). Before it shipped, no controller of any kind was listed there. A virtual pad
     // with the ROG Ally's USB ID is plugged in AFTER the backend started (hot-plug), seen, then unplugged.

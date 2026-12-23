@@ -18,6 +18,27 @@ yet.
 handheld's gamepad mode. On the ROG Ally, set Armoury Crate's control mode to **Gamepad**. In **Desktop** mode
 the controls act as a mouse and keyboard, and no program sees a controller.
 
+## Shortcuts on a controller
+
+The **Controllers** page has a **Shortcuts** group. Each one takes a single button, or two held together (hold
+Select, a shoulder button or a trigger, then press the other). The Field Guide takes one button only.
+
+| Shortcut | Default |
+|---|---|
+| Fast-forward (hold) | none; R2 is free |
+| Rewind | Select+R3 |
+| In-game settings | Select+L |
+| Save-state menu | Select+R |
+| Field Guide | none; L2 is free |
+
+Close the game before you change them. Moving a shortcut also frees its old buttons. Rear buttons (paddles)
+cannot be used directly: give them another button's job in your controller's or handheld's own settings.
+
+**AYN Odin (Android):** the built-in controls work like any controller. If L2 and R2 do nothing in the game,
+look for the trigger mode in the Odin's own settings and choose analog, or both. To use the rear buttons M1 and
+M2, have the Odin's own key mapping turn them into a button the game reads, such as L3 or R3. We have not had an
+Odin to test on, so please report anything that does not work.
+
 ## Confirm button
 
 The game confirms with SNES **A** and cancels with SNES **B**. By default, SNES A is the right face button and

@@ -40,6 +40,8 @@
 #include "bof_gamedata.h"
 #include "bof_defx.h"
 #include "runner_input.h"
+#include "desktop/config.h"
+#include "desktop/host_pad_binding.h"
 #include "bof_definitive.h"
 #include "bof_debalance.h"
 #include "bof_widescreen.h"
@@ -212,6 +214,10 @@ static void BofAfterConfig(void)
 {
     BofWideAfterConfig();
     BofDefxAfterConfig();
+    /* The save-state menu opens with Select+R, as before it could be changed. The host's own default is L3+R3, which
+     * Party rotate uses. The launcher writes the same number (launcher/GameAdapter.PadShortcuts.cs). */
+    if (g_config.state_menu_pad_binding == SNES_HOST_STATE_MENU_PAD_DEFAULT)
+        g_config.state_menu_pad_binding = 1000 + (1 << SDL_CONTROLLER_BUTTON_BACK) + (1 << SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 }
 
 /* Both the stats (practice-run marking) and the Field Guide (its map) follow a save-state load. */
@@ -256,6 +262,8 @@ static const SnesDesktopHostGame kGameHost = {
     .settings_menu       = 1,
     /* config.ini [Rewind] (the launcher's Rewind switch) is only read for a game that says so. */
     .rewind_settings     = 1,
+    /* [Controller] SaveStateMenuPad: the save-state menu's pad buttons can be changed (see BofAfterConfig). */
+    .editable_state_menu_controller = 1,
     /* Mouse in the game's own menus (src/bof_mouse.c): pointer events in, d-pad presses out. */
     .handle_event        = BofHandleEvent,
     .title_inputs        = BofTitleInputs,

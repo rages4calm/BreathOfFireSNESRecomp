@@ -393,7 +393,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
     {
         new("bof.rotate", "Party rotate", "Party rotate", new[] { new PadBinding(PhysicalControl.RightStickPress) }, MaximumBindings: 1),
         new("bof.rotate_back", "Party rotate back", "Party rotate", new[] { new PadBinding(PhysicalControl.LeftStickPress) }, MaximumBindings: 1),
-    }).ToArray();
+    }).Concat(ShortcutActions).ToArray();
 
     /// <summary>The host's pad code for one control (snesrecomp host_pad_binding.h): SDL button + 1, or 100 + 2 x axis (+1 positive).</summary>
     public static int PadCode(PhysicalControl control) => control switch
@@ -428,6 +428,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
             foreach (var (id, key) in RotatePads)
                 if (document.Get("Controller", key) is { } text && int.TryParse(StripComment(text), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var code))
                     configuration.DefaultProfile.Bindings[id] = ControlOf(code) is { } control ? new() { new PadBinding(control).ToString() } : new();
+            ReadShortcuts(document, configuration.DefaultProfile);
             if (Deadzone(document) is { } deadzone)
             {
                 var index = configuration.Profiles.IndexOf(configuration.DefaultProfile);
@@ -448,7 +449,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         return null;
     }
 
-    /// <summary>Writes [GamepadMap] Controls and the deadzone into config.ini. Nothing else in the file changes.</summary>
+    /// <summary>Writes [GamepadMap] Controls, the shortcuts and the deadzone into config.ini. Nothing else in the file changes.</summary>
     public void ExportToRuntime(ProfileDescriptor profile, ControllerConfiguration configuration)
     {
         var folder = CurrentFolder(profile);
@@ -468,6 +469,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         // The rotate buttons: one control each; -1 is the host's "cleared" (0 would give the game's default back).
         foreach (var (id, key) in RotatePads)
             document.Set("Controller", key, (profileToWrite.BindingsFor(id).FirstOrDefault() is { Modifier: null } binding && PadCode(binding.Control) is > 0 and var code ? code : -1).ToString(CultureInfo.InvariantCulture));
+        WriteShortcuts(document, profileToWrite, shoulderAsLb);
         // DeadzoneP1 overrides GamepadDeadzone, so it must say the same thing.
         document.Set("Controller", "DeadzoneP1", ((int)Math.Round(Math.Clamp(profileToWrite.LeftStick.InnerDeadzone, 0, 0.9) * 100)).ToString(CultureInfo.InvariantCulture));
         store.Write(document.ToBytes(), revision);
