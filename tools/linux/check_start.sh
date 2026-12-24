@@ -75,6 +75,7 @@ export APPIMAGE="$work/Downloads/game.AppImage"
 show appimage "$root/AppRun"
 unset APPIMAGE
 home="$HOME/.local/share/breath-of-fire-recomp"
-cmp -s "$work/Downloads/saves/save.srm" "$home/saves/save.srm" && ok "saves beside the AppImage come along" || bad "the saves beside the AppImage did not come along"
+( cd "$work/Downloads/saves" && sha256sum save.srm ) > "$work/save.sum"
+( cd "$home/saves" 2>/dev/null && sha256sum -c "$work/save.sum" >/dev/null 2>&1 ) && ok "saves beside the AppImage come along" || bad "the saves beside the AppImage did not come along"
 [ "$(cat "$home/VERSION" 2>/dev/null)" = "$version" ] && [ -x "$home/BreathOfFireSNESRecomp" ] && ok "the AppImage put the game in the player's data folder" || bad "no game in $home"
 echo "== $fails failed"; [ $fails = 0 ]
