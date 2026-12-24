@@ -487,7 +487,7 @@ static void load_pack(const char *name)
             if (!more) { free(p.text); break; }
             s_pages = more;
         }
-        if (why) { if (left_out++ < 20) fprintf(stderr, "[textpack] %s.tsv line %d left out: %s\n", name, n, why); continue; }
+        if (why) { left_out++; fprintf(stderr, "[textpack] %s.tsv line %d left out: %s\n", name, n, why); continue; }
         s_pages[s_page_count++] = p;
     }
     free(file);

@@ -38,7 +38,8 @@ UTF-8 text, one page of dialogue per line, three columns with a **tab** between 
 - `# size: 12` is the font's height in the game's pixels, 8 to 16. A pixel font looks sharp only at its own size. Other
   lines that start with `#` are notes.
 
-A line that cannot be used stays English, and the game's log says which line and why.
+A line that cannot be used stays English, and the newest file in the `logs` folder of your data folder names
+every such line and why.
 
 ## What the trial does not do
 
