@@ -4,7 +4,6 @@
  *   where.txt     map, position, gold, party and the state of the battle menu
  *   options.txt   the options that are not in config.ini: one line per file beside it, "name.txt=word". The replay
  *                 needs them (tools/playtest/open_report.py puts them back).
- *   config.ini    the cleaned settings, see add_options.
  *   randomizer.ini, when there is one: the seed and its options, needed for the same reason.
  *
  * Left out on purpose: gba_rom.txt (a folder on the player's computer), archipelago.ini (server, name and password;
@@ -14,7 +13,6 @@
 
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "common_rtl.h"
@@ -61,14 +59,6 @@ static void add_options(SnesReport *r)
     }
     text[at] = 0;
     snes_report_add_text(r, "options.txt", text);
-    /* The toolkit's own settings.txt is missing when the game is started without --config, which is how everyone starts it
-     * (snesrecomp 25bf55df: the request's settings_path is NULL then). Cleaned by the same rule. */
-    static char ini[1 << 16];
-    if (read_small("config.ini", ini, sizeof ini)) {
-        char *clean = snes_report_clean_settings(ini);
-        if (clean) snes_report_add_text(r, "config.ini", clean);
-        free(clean);
-    }
     if (read_small("randomizer.ini", text, sizeof text)) snes_report_add_text(r, "randomizer.ini", text);
 }
 

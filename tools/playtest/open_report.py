@@ -18,7 +18,7 @@ toolkit_command = open_report.command
 
 
 def command(args, folder, state, forced):
-    ini = folder / "game" / "config.ini"
+    ini = folder / "game" / "config.ini"                   # 0.3.26 put the settings there
     if ini.is_file() and not (folder / "settings.txt").is_file():
         (folder / "settings.txt").write_bytes(ini.read_bytes())
     cmd, data = toolkit_command(args, folder, state, forced)
