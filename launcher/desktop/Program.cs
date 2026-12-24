@@ -14,6 +14,7 @@ internal static class Program
             if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
             else rest.Add(args[i]);
         args = rest.ToArray();
+        AppImageHome.Leave(game ?? AppContext.BaseDirectory);
         if (DirectPlay.IsRequested(args) && DirectPlay.Run(new LauncherController(new GameAdapter(gameFolder: game)), Console.Error) is { } exitCode) { Environment.ExitCode = exitCode; return; }
         CompanionApp.AdapterFactory = () => new GameAdapter(gameFolder: game);
         AppBuilder.Configure<CompanionApp>().UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args);

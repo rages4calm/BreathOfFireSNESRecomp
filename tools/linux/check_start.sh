@@ -69,7 +69,12 @@ show() {   # name, program
   pkill -P $pid 2>/dev/null; kill $pid 2>/dev/null; wait $pid 2>/dev/null; pkill -f 'Breath of Fire Companion' 2>/dev/null; sleep 1
 }
 show zip "$folder/Breath of Fire Companion"
+# With APPIMAGE set, as the AppImage does it, and saves that versions up to 0.3.23 left beside it.
+mkdir -p "$work/Downloads/saves"; { printf '\0\0CAPCOM!!'; head -c 8182 /dev/zero; } > "$work/Downloads/saves/save.srm"
+export APPIMAGE="$work/Downloads/game.AppImage"
 show appimage "$root/AppRun"
+unset APPIMAGE
 home="$HOME/.local/share/breath-of-fire-recomp"
+cmp -s "$work/Downloads/saves/save.srm" "$home/saves/save.srm" && ok "saves beside the AppImage come along" || bad "the saves beside the AppImage did not come along"
 [ "$(cat "$home/VERSION" 2>/dev/null)" = "$version" ] && [ -x "$home/BreathOfFireSNESRecomp" ] && ok "the AppImage put the game in the player's data folder" || bad "no game in $home"
 echo "== $fails failed"; [ $fails = 0 ]

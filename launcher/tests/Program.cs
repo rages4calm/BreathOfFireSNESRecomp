@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Companion.Launcher.Core;
@@ -218,6 +218,27 @@ try
         && snapshot.Values["game.ff_music"].GetString() == "mute", "short filter names read as the game reads them; speed and music read back");
     File.WriteAllText(Path.Combine(game, "language.txt"), "de\n");
     Check(adapter.ReadSettings(profile).Values[NativeConfig.LanguageId].GetString() == "en", "an unknown code shows English, as the game plays");
+
+    // ---- started by an AppImage: its variables stay out of the game, and the saves left beside it come along
+    {
+        string beside = Path.Combine(root, "downloads"), own = Path.Combine(root, "from appimage"), image = Path.Combine(beside, "BreathOfFire.AppImage");
+        int Leave() { Environment.SetEnvironmentVariable("APPIMAGE", image); return AppImageHome.Leave(own); }
+        Directory.CreateDirectory(Path.Combine(beside, "saves")); Directory.CreateDirectory(own);
+        var sram = new byte[8192];
+        File.WriteAllBytes(Path.Combine(beside, "saves", "save.srm"), sram);
+        Check(Leave() == 0 && !Directory.Exists(Path.Combine(own, "saves")), "another game's saves are not taken");
+        "CAPCOM!!"u8.CopyTo(sram.AsSpan(2));
+        File.WriteAllBytes(Path.Combine(beside, "saves", "save.srm"), sram);
+        File.WriteAllText(Path.Combine(beside, "saves", "save1.sav"), "state");
+        Check(Leave() == 2 && File.ReadAllBytes(Path.Combine(own, "saves", "save.srm")).SequenceEqual(sram), "the saves beside the AppImage come along");
+        Check(File.Exists(Path.Combine(beside, "saves", "save.srm")) && File.Exists(Path.Combine(beside, "saves", "save1.sav")), "and stay there as well");
+        using (var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", "/c echo [%APPIMAGE%]") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!)
+            Check(child.StandardOutput.ReadToEnd().Trim() == "[%APPIMAGE%]", "a program started from here sees no APPIMAGE");
+        File.WriteAllText(Path.Combine(own, "saves", "save.srm"), "newer");
+        File.Delete(Path.Combine(own, "saves", "save1.sav"));
+        Check(Leave() == 0 && File.ReadAllText(Path.Combine(own, "saves", "save.srm")) == "newer", "saves made since are never replaced");
+        Check(AppImageHome.Leave(own) == 0, "without an AppImage nothing happens");
+    }
 
     // ---- randomizer: randomizer.ini [Randomizer], free-text seed, presets; other lines kept
     snapshot = adapter.ReadSettings(profile);
