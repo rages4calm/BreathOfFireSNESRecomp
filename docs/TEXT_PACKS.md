@@ -11,7 +11,8 @@ No pack and no font come with the game. Your ROM is never changed.
    - the pack, for example `zh-CN.tsv`
    - a font, `zh-CN.ttf` (`.otf` and `.ttc` work too). With another name, the first font in the folder is used.
 2. Choose it in Breath of Fire Companion under **Text pack (trial)**, or in the in-game settings under
-   **TEXT PACK (TRIAL)**. The Language must be English.
+   **TEXT PACK (TRIAL)**. The Language must be English. It works from
+   the next page of dialogue.
 
 Use a font from a source you trust: a damaged or harmful font file could crash the game. For Chinese,
 [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) (12px, SIL Open Font License) suits the game's look.

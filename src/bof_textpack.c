@@ -162,12 +162,22 @@ static const Page *page_now(int *typed, int *line)
     return p;
 }
 
+/* Did this page begin with the pack on? Its first letter stands at the window's frame; later ones have our cells before
+ * them. A page the option was switched on in the middle of stays English to its end. */
+static int page_is_ours(unsigned cell, int line)
+{
+    if (!line && cell >= 2 && g_ram[0x2000 + cell - 2] == 0xF0 && !(g_ram[0x2000 + cell - 1] & 3)) return 1;
+    for (unsigned a = 0x2000; a < 0x2800; a += 2)
+        if (g_ram[a] == kBlank && !(g_ram[a + 1] & 3) && (g_ram[a + 1] & 0xC0)) return 1;
+    return 0;
+}
+
 void BofTextPackAfterGlyph(CpuState *cpu)
 {
     int line;
     if (!s_page_count || !s_font_ok || cpu->D != 0x0F40 || (g_ram[0x0088] & 0x80) || !page_now(NULL, &line)) return;
     const unsigned cell = ((g_ram[0x0F48] | g_ram[0x0F49] << 8) - 2) & 0xFFFF;   /* the letter's place in the map; it moved on */
-    if (cell > 0x7BE || line >= kMaxLines) return;
+    if (cell > 0x7BE || line >= kMaxLines || !page_is_ours(cell, line)) return;
     static const uint16_t kMirror[kMaxLines] = { kFlipH, kFlipV, kFlipH | kFlipV };
     for (unsigned a = 0x2000 + cell; a <= 0x2040 + cell; a += 0x40) {
         g_ram[a] = kBlank;
@@ -538,6 +548,6 @@ void BofTextPackOnMachineReady(void)
     it.get = pick_get;
     it.set = pick_set;
     it.help = "Story dialogue from a text file and a font you put in the languages folder, for scripts like Chinese "
-              "(see TEXT_PACKS.md). Lines it does not have stay English.";
+              "(see the Text packs guide). Lines it does not have stay English.";
     snes_settings_menu_add(&it);
 }
