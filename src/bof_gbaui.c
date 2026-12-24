@@ -50,6 +50,7 @@
 #include "common_rtl.h"
 #include "host_paths.h"
 #include "sha256.h"
+#include "runner_input.h"
 #include "snes_settings_menu.h"
 #include "snes/ppu.h"
 #include "bof_bagnames.h"
@@ -796,10 +797,13 @@ static const char *const kBarWords[4] = { "FGHT", "STAT", "ORDR", "SWAP" };
 static const int kBarRow[6] = { 0, -1, -2, 1, 2, 3 };   /* cursor -> middle row, or -1 AUTO / -2 RUN */
 static const char *const kActWords[4] = { "ATTK", "DFND", "SPEL", "ITEM" };
 
+static int s_nav = -1;   /* Up/Down on the way to this cursor index (BofGbaUiTitleInputs), or -1 */
+
 static void draw_command(const Canvas *cv, int acts)
 {
     const int col0 = acts ? 2 : 0, cols = acts ? 6 : 10, x0 = acts ? kCmdX + 16 : kCmdX;
     int sel = acts ? g_ram[0x0F05] : g_ram[0x0F04];
+    if (s_nav >= 0) sel = s_nav;
     if (sel < 0 || sel > (acts ? 3 : 5)) sel = 0;
     gradient(cv, x0, kCmdY, 8 * cols, 72);
     /* the highlight, under the words */
@@ -972,6 +976,8 @@ static int s_hold = -1;
 
 static int s_logged = -1;
 
+static void battle_faces(const Canvas *cv);
+
 int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
 {
     const Ppu *ppu = g_ppu;
@@ -1062,6 +1068,7 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
         }
         s_mask_on = 0;
         reskin_windows(&cv, ppu, -1);
+        battle_faces(&cv);
         if (s_nwins) drew = 1;
     }
     if (getenv("BOF_HUD_LOG") && s_logged != (g_ram[0x0F01] << 12 | state << 8 | count << 4 | s_nwins)) {
@@ -1072,6 +1079,60 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
         fputc('\n', stderr);
     }
     return drew;
+}
+
+/* The game's own faces in the windows of the action phase (the damage window's, issue 13), as in the menus: character
+ * id n is tiles $280 + 16n on, 4x4. Drawn after the windows, so nothing covers them. */
+static void battle_faces(const Canvas *cv)
+{
+    for (int r = 0; r < 28; r++)
+        for (int c = 0; c < 29; c++) {
+            const int t = s_map[r][c] & 0x3FF, id = (t - 0x280) >> 4;
+            if (t < 0x280 || (t & 15) || id >= 8 || (s_map[r][c] & (kFlipH | kFlipV))) continue;
+            int whole = 1;
+            for (int k = 1; k < 16 && whole; k++) whole = tile_at(r + (k >> 2), c + (k & 3)) == t + k;
+            if (!whole) continue;
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++) plot(cv, 8 * c + x, row_y(r) + y, s_port_rgb[id][s_big[id][y][x]]);
+        }
+}
+
+/* Up and Down in the GBA command windows (issue 13). The game's own bar is one row that only knows Left and Right, so
+ * they become those presses, one step at a time, waiting for the cursor to move. From FGHT, STAT, ORDR and SWAP the
+ * way never leads over AUTO or RUN: a confirm pressed early cannot start one of them. */
+uint32_t BofGbaUiTitleInputs(uint32_t human)
+{
+    enum { kUp = 0x0010, kDown = 0x0020, kLeft = 0x0040, kRight = 0x0080, kRepeatFirst = 22, kRepeat = 8, kSettle = 16 };
+    static uint16_t was, held;
+    static int hold, wait, from, age, tries, screen;
+    const uint16_t pad = SnesInputSeat(human, 0), updown = pad & (kUp | kDown);
+    const int state = BofGbaUiActive() && (g_ram[0x0088] & 0x80) ? battle_state() : kStateOther;
+    if ((state != kStateBar && state != kStateActs) || state != screen || (pad & 0x0FFF & ~(kUp | kDown))) {
+        screen = state; was = updown; hold = wait = age = tries = 0; s_nav = -1;
+        return 0;
+    }
+    const int acts = state == kStateActs, count = acts ? 4 : 6, cur = g_ram[acts ? 0x0F05 : 0x0F04];
+    if (cur >= count) { s_nav = -1; return 0; }
+    age = updown && updown == was ? age + 1 : 0;
+    if ((updown == kUp || updown == kDown) && (updown != was || (age >= kRepeatFirst && (age - kRepeatFirst) % kRepeat == 0))) {
+        static const int kRows[4] = { 0, 3, 4, 5 };
+        const int at = s_nav >= 0 ? s_nav : cur, step = updown == kDown ? 1 : 3;
+        if (acts) s_nav = (at + step) & 3;
+        else s_nav = kBarRow[at] < 0 ? 0 : kRows[(kBarRow[at] + step) & 3];
+        tries = 0;
+    }
+    was = updown;
+    if (hold > 0) { hold--; return SnesInputPackSeat(held, 0); }
+    if (wait > 0) { wait--; if (cur == from || wait > kSettle - 2) return 0; wait = 0; tries = 0; }
+    if (s_nav < 0) return 0;
+    if (cur == s_nav || ++tries > 4) { s_nav = -1; return 0; }
+    if (acts) held = ((s_nav - cur) & 3) <= 2 ? kRight : kLeft;
+    else {   /* 0 3 4 5 round the back: 0 <-> 5; from AUTO (1) and RUN (2) to FGHT over AUTO only */
+        const int a = cur == 0 ? 6 : cur, b = s_nav == 0 && cur > 2 ? 6 : s_nav;
+        held = b > a ? kRight : kLeft;
+    }
+    from = cur; hold = 1; wait = kSettle;
+    return SnesInputPackSeat(held, 0);
 }
 
 /* Mouse cells of the GBA command windows (src/bof_mouse.c), in the 256x224 picture: the cursor index under (x, y), or

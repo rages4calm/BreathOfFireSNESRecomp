@@ -52,6 +52,7 @@
 #include "bof_wave.h"
 #include "bof_flash.h"
 #include "bof_mouse.h"
+#include "bof_gbaui.h"
 #include "bof_confirm.h"
 #include "bof_ffaudio.h"
 #include "bof_jukebox.h"
@@ -206,7 +207,7 @@ static uint32_t BofTitleInputs(uint32_t human)
     human |= skipped;
     BofFieldGuideTitleInputs(human);
     BofDefxRotateInputs(human);
-    return skipped | BofMouseTitleInputs(human);
+    return skipped | BofMouseTitleInputs(human) | BofGbaUiTitleInputs(human);
 }
 
 static const char *const kTitleActions[] = { "Field guide", "Party rotate", "Party rotate back" };
