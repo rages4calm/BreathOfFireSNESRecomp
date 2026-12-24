@@ -302,6 +302,10 @@ in full the first time it runs (and again after each update). Later starts take 
 **Does it support the Definitive Edition, with the rewritten story?** Yes, all of it, as options. Open the Companion's
 **Definitive Edition** page and press **Set up Definitive Edition**: see [Definitive Edition](#definitive-edition).
 
+**I start the game with RecompLauncher or Quiver. Where are my settings and saves?** In the `recompdata` folder inside
+the game's folder. From version 0.3.25 the Companion uses them too. If there are saves in both places, it asks which to
+use (**Game** page, **Settings and saves**) and changes neither.
+
 **Can I use my already patched Definitive Edition ROM?** No. Pick the original USA ROM and give the Companion the `.ips`
 instead. The result is the same, and you can turn the parts on and off.
 

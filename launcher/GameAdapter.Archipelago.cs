@@ -161,7 +161,7 @@ public sealed partial class GameAdapter
     private async Task<LauncherToolResult> TestConnectionAsync(LauncherToolContext context)
     {
         string password;
-        try { password = TestPassword(context.Values, ToolGameFolder(context)); }
+        try { password = TestPassword(context.Values, DataIn(context.Values)); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or FormatException or InvalidDataException)
         {
             return Result(new(false, "Could not read the saved password (" + error.Message + "). Type the room's password in the Password row again."));

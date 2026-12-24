@@ -28,8 +28,8 @@ public static class AppImageHome
         string from = Path.Combine(beside, "saves"), to = Path.Combine(gameFolder, "saves");
         // The game was played from here already: its saves are the player's own and newer.
         if (!Directory.Exists(from) || File.Exists(Path.Combine(to, "save.srm"))) return 0;
-        // Other games keep a saves folder in the same way. This game marks its own, 8 KB with "CAPCOM!!" behind the checksum of a used slot.
-        if (!Directory.EnumerateFiles(from).Any(file => new FileInfo(file).Length == 8192 && File.ReadAllBytes(file).AsSpan().IndexOf("CAPCOM!!"u8) >= 0)) return 0;
+        // Other games keep a saves folder in the same way. This game marks its own.
+        if (!Directory.EnumerateFiles(from).Any(DataFolder.UsedSave)) return 0;
         var copied = 0;
         foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
         {

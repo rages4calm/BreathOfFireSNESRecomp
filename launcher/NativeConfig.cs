@@ -553,8 +553,8 @@ public static class NativeConfig
         return (values, revision);
     }
 
-    /// <summary>The file writes for the changed values. Throws when config.ini does not exist yet and one of its keys changed.</summary>
-    public static IReadOnlyList<FileEdit> Plan(string gameFolder, IReadOnlyDictionary<string, JsonElement> before, IReadOnlyDictionary<string, JsonElement> after)
+    /// <summary>The file writes for the changed values. gameFolder is where the settings are; programFolder is where the game is, when that is another one. Throws when config.ini does not exist yet and one of its keys changed.</summary>
+    public static IReadOnlyList<FileEdit> Plan(string gameFolder, IReadOnlyDictionary<string, JsonElement> before, IReadOnlyDictionary<string, JsonElement> after, string? programFolder = null)
     {
         bool Changed(string id) => after[id].GetRawText() != before[id].GetRawText();
         var edits = new List<FileEdit>();
@@ -570,7 +570,7 @@ public static class NativeConfig
             // change which defaults it starts from, so wait for that.
             // The game writes a complete config.ini the first time it runs; a partial one written first would change
             // which defaults it starts from. Releases ship that same file as config.default.ini, so start from it.
-            bytes ??= DefaultConfig(gameFolder);
+            bytes ??= DefaultConfig(programFolder ?? gameFolder);
             if (bytes is null) throw new InvalidOperationException("Start the game once so it creates config.ini, then change Display, Audio or RetroAchievements here.");
             var document = IniDocument.FromBytes(bytes);
             foreach (var field in changed)

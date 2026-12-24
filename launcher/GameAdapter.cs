@@ -18,10 +18,10 @@ using Companion.Launcher.Updates;
 public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievementsGame, IControllerAwareGame, IGameSaves, IMusicPackGame, IJukeboxGame, ILanguageGame, IUpdatableGame, IGameTools, IGameVersion, IOptionAvailability
 {
     public const string GameId = "breath-of-fire";
-    public const string FolderId = "game.folder", RomId = "rom.path";
+    public const string FolderId = "game.folder", RomId = "rom.path", DataId = "game.data";
     public const string TokenFile = "retroachievements.token", MusicFolder = "music", LanguagesFolder = "languages";
     public static readonly ProfileDescriptor Original = new("original", "USA", "original");
-    private static readonly string[] LauncherKeys = { FolderId, RomId, ArchipelagoTools.KeyItemsId, ArchipelagoTools.ProgressionId };
+    private static readonly string[] LauncherKeys = { FolderId, RomId, DataId, ArchipelagoTools.KeyItemsId, ArchipelagoTools.ProgressionId };
 
     /// <summary>The repository's VERSION, which every host project is built with.</summary>
     public string DisplayVersion { get; } = typeof(GameAdapter).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
@@ -33,18 +33,24 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
     /// <param name="gameFolder">The game folder to use instead of the saved one (the --game argument).</param>
     public GameAdapter(string? dataRoot = null, string? gameFolder = null) : this(Prepare(dataRoot, gameFolder)) { }
 
-    private GameAdapter((string Root, string Folder) startup) : base(BuildDefinition(startup.Folder, startup.Root), new[] { Original }, startup.Root)
+    private GameAdapter((string Root, string Folder, string Data) startup) : base(BuildDefinition(startup.Folder, startup.Data, startup.Root), new[] { Original }, startup.Root)
     {
         StartupFolder = startup.Folder;
     }
 
-    private static (string, string) Prepare(string? dataRoot, string? gameFolder)
+    private static (string, string, string) Prepare(string? dataRoot, string? gameFolder)
     {
         var root = Path.GetFullPath(dataRoot ?? Environment.GetEnvironmentVariable("COMPANION_DATA_ROOT") ?? CompanionDataPaths.DesktopRoot());
-        string? saved = null;
-        try { saved = Text(new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(root, GameId, Original), "settings.json")).Read().Values, FolderId); }
+        string? saved = null, data = null;
+        try
+        {
+            var stored = new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(root, GameId, Original), "settings.json")).Read().Values;
+            saved = Text(stored, FolderId);
+            data = Text(stored, DataId);
+        }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { }
-        return (root, FindGameFolder(gameFolder, saved));
+        var folder = FindGameFolder(gameFolder, saved);
+        return (root, folder, DataFolder.For(folder, data).Folder);
     }
 
     /// <summary>The --game folder if given; else the folder this launcher sits in, or one a few levels above it, that
@@ -74,20 +80,24 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
 
     private static bool Usable(string? folder) => folder is { Length: > 0 } && Path.IsPathFullyQualified(folder) && Directory.Exists(folder);
 
-    private static GameDefinition BuildDefinition(string folder, string root)
+    private static GameDefinition BuildDefinition(string folder, string data, string root)
     {
         var options = new List<OptionDefinition>
         {
             OptionDefinition.FolderPath(FolderId, "Game", "Game folder", folder,
                 "The folder holding " + GameProcess.ExeName + " (the one with this Companion in it). Already set: you normally never change this. Its config.ini, music, languages and saves are the ones changed here."),
-            OptionDefinition.FilePath(RomId, "Game", "Your ROM", DefaultRom(folder), PathPicker.File("SNES ROMs", "sfc", "smc"),
+            OptionDefinition.FilePath(RomId, "Game", "Your ROM", DefaultRom(folder, data), PathPicker.File("SNES ROMs", "sfc", "smc"),
                 "The full path to your own Breath of Fire (USA) ROM. It is checked, never copied or changed. Translations are added on the Language page, not by patching this file."),
         };
+        if (DataFolder.LauncherFolder(folder) is not null)
+            options.Add(new(DataId, "Game", "Settings and saves", OptionKind.Choice, OptionValue.From(DataFolder.Automatic),
+                "RecompLauncher and Quiver keep this game's settings and saves in a folder named recompdata. Automatic uses the place your saves are in. Pick RecompLauncher / Quiver to share them with those launchers, or This game's folder for the ones the game keeps when you start it by itself. Nothing is copied, moved or deleted. Music and packs folders are in the same place.",
+                Choices: new[] { new ChoiceItem(DataFolder.Automatic, "Automatic"), new ChoiceItem(DataFolder.Launcher, "RecompLauncher / Quiver"), new ChoiceItem(DataFolder.Game, "This game's folder") }));
         // The Definitive Edition page comes right after the Game page: it is what most people look for.
         options.Add(NativeConfig.DeScript);
         options.AddRange(NativeConfig.Options.Where(option => option.Section == DefinitiveSection));
         options.AddRange(NativeConfig.Options.Where(option => option.Section != DefinitiveSection));
-        options.Add(NativeConfig.PalettePack(folder));
+        options.Add(NativeConfig.PalettePack(data));
         options.Add(ArchipelagoTools.KeyItemsOption);      /* launcher-only, for the player YAML; last on the Archipelago page */
         options.Add(ArchipelagoTools.ProgressionOption);
         // Colours from the title logo: ember-black ground, fire orange, the lettering's purple. The logo itself is cut from
@@ -95,9 +105,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var theme = new LauncherTheme("#130D10", "#21161B", "#F08C2C", "#F6EEE6", "#B8A6A0")
         {
             // Both run the game as a program, which an Android app cannot do.
-            Logo = HostPlatform.Mobile ? null : KeyArt.EnsureLogo(root, folder, DefaultRom(folder)),
+            Logo = HostPlatform.Mobile ? null : KeyArt.EnsureLogo(root, folder, DefaultRom(folder, data)),
             // The game's own cursor/confirm/cancel sounds, rendered from the player's ROM (see UiSoundsArt).
-            Sounds = HostPlatform.Mobile ? null : UiSoundsArt.Ensure(root, folder, DefaultRom(folder)),
+            Sounds = HostPlatform.Mobile ? null : UiSoundsArt.Ensure(root, folder, DefaultRom(folder, data)),
             Kicker = "Super Nintendo · Recompiled",
             RuleColor = "#A060E0",
         };
@@ -115,19 +125,22 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         };
     }
 
-    /// <summary>The ROM to suggest: rom.cfg's path if it is the USA ROM, else the usual file name in the game folder.</summary>
-    public static string DefaultRom(string folder)
+    /// <summary>The ROM to suggest: the path in rom.cfg (the data folder's first, then the other place's) if it is the USA ROM, else the usual file name in the game folder.</summary>
+    public static string DefaultRom(string folder, string? data = null)
     {
         if (!Usable(folder)) return "";
         var candidates = new List<string>();
-        try
+        foreach (var place in new[] { data, folder, DataFolder.LauncherFolder(folder) }.OfType<string>().Distinct())
         {
-            var cached = Path.Combine(folder, "rom.cfg");
-            if (File.Exists(cached) && new FileInfo(cached).Length < 8192 &&
-                File.ReadAllLines(cached).Select(line => line.Trim().Trim('"')).FirstOrDefault(line => line.Length > 0) is { } line && Path.IsPathFullyQualified(line))
-                candidates.Add(line);
+            try
+            {
+                var cached = Path.Combine(place, "rom.cfg");
+                if (File.Exists(cached) && new FileInfo(cached).Length < 8192 &&
+                    File.ReadAllLines(cached).Select(line => line.Trim().Trim('"')).FirstOrDefault(line => line.Length > 0) is { } line && Path.IsPathFullyQualified(line))
+                    candidates.Add(line);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
         candidates.Add(Path.Combine(folder, RomCheck.FileName));
         return candidates.FirstOrDefault(path => RomCheck.Check(path).Kind == RomCheck.Kind.Usa)
             ?? candidates.FirstOrDefault(File.Exists) ?? (HostPlatform.Mobile ? "" : candidates[^1]);
@@ -143,9 +156,11 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         var folder = Text(stored.Values, FolderId) ?? StartupFolder;
         values[FolderId] = OptionValue.From(folder);
+        if (Text(stored.Values, DataId) is DataFolder.Automatic or DataFolder.Launcher or DataFolder.Game) values[DataId] = stored.Values[DataId].Clone();
+        var data = DataIn(values);
         // A saved ROM path that no longer exists gives way to this copy's own ROM, instead of blocking Play.
         var savedRom = Text(stored.Values, RomId);
-        var ownRom = DefaultRom(folder);
+        var ownRom = DefaultRom(folder, data);
         values[RomId] = OptionValue.From(savedRom is null || (!File.Exists(savedRom) && File.Exists(ownRom)) ? ownRom : savedRom);
         if (Text(stored.Values, ArchipelagoTools.KeyItemsId) is "shuffled" or "vanilla") values[ArchipelagoTools.KeyItemsId] = stored.Values[ArchipelagoTools.KeyItemsId].Clone();
         if (Text(stored.Values, ArchipelagoTools.ProgressionId) is "on" or "off") values[ArchipelagoTools.ProgressionId] = stored.Values[ArchipelagoTools.ProgressionId].Clone();
@@ -155,7 +170,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         {
             try
             {
-                var (native, revision) = NativeConfig.Read(folder);
+                var (native, revision) = NativeConfig.Read(data);
                 foreach (var pair in native) values[pair.Key] = pair.Value;
                 nativeRevision = revision;
             }
@@ -167,7 +182,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         }
         values[NativeConfig.DeScriptId] = OptionValue.From(Text(values, NativeConfig.LanguageId) == Translations.DefinitiveScript ? "on" : "off");
         foreach (var option in Definition.Options) values.TryAdd(option.Id, option.DefaultValue.Clone());
-        return new(values, stored.Revision + "|" + folder + "|" + nativeRevision);
+        return new(values, stored.Revision + "|" + folder + "|" + data + "|" + nativeRevision);
     }
 
     public override IReadOnlyList<string> ValidateCustom(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
@@ -202,8 +217,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         void WriteJson() { if (jsonChanged) Store(profile).Write(json, stored.Revision); }
 
         var folder = Text(values, FolderId) ?? Text(current.Values, FolderId)!;
-        // A different game folder: save the choice only. Its own settings are read from it next, not overwritten with these.
-        if (!SamePath(folder, current.Values[FolderId].GetString()))
+        // A different game folder, or the other settings and saves: save the choice only. Its own settings are read from it next, not overwritten with these.
+        if (!SamePath(folder, current.Values[FolderId].GetString()) || !SamePath(DataIn(values), DataIn(current.Values)))
         {
             WriteJson();
             return;
@@ -211,7 +226,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         // Rows this system does not show keep what the files say.
         var all = values.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         foreach (var pair in current.Values) all.TryAdd(pair.Key, pair.Value);
-        var edits = NativeConfig.Plan(folder, current.Values, all);
+        var edits = NativeConfig.Plan(DataIn(current.Values), current.Values, all, folder);
         if (edits.Count > 0)
         {
             if (!HoldsGame(folder)) throw new InvalidOperationException($"There is no {GameProcess.ExeName} in {folder}. Set the Game folder first.");
@@ -257,7 +272,10 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         if (!HoldsGame(folder)) return new(false, $"Choose the folder holding {GameProcess.ExeName} to begin.") { Choose = new[] { FolderId, RomId } };
         var rom = RomCheck.Check(values.TryGetValue(RomId, out var r) ? r.GetString() ?? "" : "");
         if (rom.Kind != RomCheck.Kind.Usa) return new(false, rom.Message) { Choose = new[] { RomId } };
+        var data = DataFolder.For(folder, Text(values, DataId));
+        if (data.Undecided) return new(false, "There are saves in two places: in the game folder, and in the recompdata folder RecompLauncher or Quiver uses. Pick the ones to play with on the Game page, under Settings and saves. Neither is changed or deleted.");
         var summary = new StringBuilder(rom.Message);
+        if (!SamePath(data.Folder, folder)) summary.Append(" Uses the settings and saves RecompLauncher or Quiver keeps for this game.");
         summary.Append(PlaySummary(values));
         if (GbaSummary(values) is { } gba) summary.Append(' ').Append(gba);
         if (readProblem is not null) summary.Append(' ').Append(readProblem);
@@ -270,10 +288,25 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var ready = CheckReady(profile, values);
         if (!ready.Ready) throw new InvalidOperationException(ready.Summary);
         var folder = FolderIn(values);
-        return new(HostPlatform.Mobile ? HostPlatform.PackageRoute : Path.Combine(folder, GameProcess.ExeName), folder, new[] { "--no-launcher", "--rom", values[RomId].GetString()! });
+        return new(HostPlatform.Mobile ? HostPlatform.PackageRoute : Path.Combine(folder, GameProcess.ExeName), folder,
+            new[] { "--no-launcher", "--rom", values[RomId].GetString()! }.Concat(DataArguments(folder, DataIn(values))).ToArray());
     }
 
     private string FolderIn(IReadOnlyDictionary<string, JsonElement> values) => HostPlatform.Mobile ? StartupFolder : Text(values, FolderId) ?? "";
+
+    /// <summary>Where these values' settings and saves are: the game folder, or the data folder RecompLauncher and Quiver give the game.</summary>
+    private string DataIn(IReadOnlyDictionary<string, JsonElement> values) => DataFolder.For(FolderIn(values), Text(values, DataId)).Folder;
+
+    private static string[] DataArguments(string folder, string data) => SamePath(folder, data) ? Array.Empty<string>() : new[] { "--data-dir", data };
+
+    /// <summary>DataIn for the saved launcher settings.</summary>
+    public string CurrentData(ProfileDescriptor profile)
+    {
+        string? chosen = null;
+        try { chosen = Text(base.ReadSettings(profile).Values, DataId); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { }
+        return DataFolder.For(CurrentFolder(profile), chosen).Folder;
+    }
 
     /// <summary>The game folder in the saved launcher settings (a new one is used once it is saved).</summary>
     public string CurrentFolder(ProfileDescriptor profile)
@@ -303,7 +336,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
     // ---------------------------------------------------------------- music (src/bof_music.c, docs/MUSIC.md)
 
     public IReadOnlyList<MusicTrack> Tracks => MusicTracks.All;
-    public string MusicDirectory(ProfileDescriptor profile) => Path.Combine(CurrentFolder(profile), MusicFolder);
+    public string MusicDirectory(ProfileDescriptor profile) => Path.Combine(CurrentData(profile), MusicFolder);
     public string TrackFileName(int number) => $"bof-{number}.pcm";
 
     // ---------------------------------------------------------------- jukebox (src/bof_jukebox.c, docs/JUKEBOX.md)
@@ -316,7 +349,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         var folder = CurrentFolder(profile);
         if (HostPlatform.Mobile || !HoldsGame(folder) || CurrentRom(profile) is not { } rom || RomCheck.Check(rom).Kind != RomCheck.Kind.Usa) return null;
         var start = new ProcessStartInfo(Path.Combine(folder, GameProcess.ExeName)) { WorkingDirectory = folder, CreateNoWindow = true };
-        foreach (var arg in new[] { "--jukebox", "--rom", rom }) start.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "--jukebox", "--rom", rom }.Concat(DataArguments(folder, CurrentData(profile)))) start.ArgumentList.Add(arg);
         start.Environment["SDL_VIDEODRIVER"] = "dummy";
         start.Environment["SDL_AUDIODRIVER"] = "dummy";
         return start;
@@ -364,10 +397,10 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
 
     public string RaClientName => "BreathOfFireCompanion";
 
-    /// <summary>retroachievements.token beside the game, where the game reads it.</summary>
+    /// <summary>retroachievements.token beside the settings, where the game reads it.</summary>
     public IRaCredentialStore CredentialStore(ProfileDescriptor profile)
     {
-        var folder = CurrentFolder(profile);
+        var folder = CurrentData(profile);
         return new TokenFileStore(Path.Combine(Usable(folder) ? folder : AppContext.BaseDirectory, TokenFile));
     }
 
@@ -415,7 +448,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
     /// <summary>Starts from the game's own [GamepadMap] Controls and deadzone, so the first look matches what the game does now.</summary>
     public ControllerConfiguration? ImportExisting(ProfileDescriptor profile)
     {
-        var folder = CurrentFolder(profile);
+        var folder = CurrentData(profile);
         if (!Usable(folder)) return null;
         try
         {
@@ -456,7 +489,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         if (!HoldsGame(folder)) throw new InvalidOperationException($"There is no {GameProcess.ExeName} in {folder}. Set the Game folder first.");
         if (GameProcess.IsRunning(folder)) throw new InvalidOperationException("Close the game before changing controller buttons here. The game saves its own settings when it closes, which would undo these.");
         CheckBackButtons(configuration.DefaultProfile);
-        var store = new NativeFileStore(Path.Combine(folder, NativeConfig.ConfigFile));
+        var store = new NativeFileStore(Path.Combine(CurrentData(profile), NativeConfig.ConfigFile));
         var (bytes, revision) = store.Read();
         if (bytes is null) bytes = NativeConfig.DefaultConfig(folder);
         if (bytes is null) throw new InvalidOperationException("Start the game once so it creates config.ini, then change controller buttons here.");
@@ -485,6 +518,6 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
     // ---------------------------------------------------------------- saves
 
     /// <summary>saves\ beside the game; each translation keeps its own saves in saves\&lt;code&gt;\, which this covers.</summary>
-    public IReadOnlyList<string> SaveSources(ProfileDescriptor profile) => new[] { Path.Combine(CurrentFolder(profile), "saves") };
+    public IReadOnlyList<string> SaveSources(ProfileDescriptor profile) => new[] { Path.Combine(CurrentData(profile), "saves") };
     public string BackupDirectory(ProfileDescriptor profile) => Path.Combine(DataRoot, GameId, "save-backups");
 }

@@ -665,6 +665,105 @@ try
     }
     else skipped.Add("game round trip (set BOF_EXE to the built game and BOF_ROM)");
 
+    // ---- issue 14: RecompLauncher and Quiver start the game with recompdata as its data folder; the Companion uses the same one
+    {
+        const string Ini = "[Graphics]\nWindowScale = 3\nFullscreen = 0\n\n[Sound]\nVolume = 100\n";
+        byte[] used = new byte[8192], blank = new byte[8192];
+        "CAPCOM!!"u8.CopyTo(used.AsSpan(16));
+        (GameAdapter Adapter, string Folder, string Data) Copy(string name, Action<string, string> fill, string? data = null)
+        {
+            var folder = Path.Combine(root, name);
+            var inner = data ?? Path.Combine(folder, DataFolder.Name);
+            Directory.CreateDirectory(Path.Combine(folder, "saves"));
+            Directory.CreateDirectory(Path.Combine(inner, "saves"));
+            File.WriteAllBytes(Path.Combine(folder, GameProcess.ExeName), Array.Empty<byte>());
+            fill(folder, inner);
+            return (new GameAdapter(Path.Combine(root, name.Replace('/', '-') + "-settings"), folder), folder, inner);
+        }
+        Dictionary<string, System.Text.Json.JsonElement> With(SettingsSnapshot from, string id, System.Text.Json.JsonElement value)
+        {
+            var next = from.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
+            next[id] = value;
+            return next;
+        }
+
+        // The player's case: played through Quiver, then the Companion opened.
+        var (quiver, home, data) = Copy("quiver", (folder, inner) =>
+        {
+            File.WriteAllText(Path.Combine(folder, "config.ini"), Ini);
+            File.WriteAllText(Path.Combine(inner, "config.ini"), Ini.Replace("WindowScale = 3", "WindowScale = 5"));
+            File.WriteAllText(Path.Combine(inner, "run.txt"), "hold\n");
+            File.WriteAllBytes(Path.Combine(folder, "saves", "save.srm"), blank);
+            File.WriteAllBytes(Path.Combine(inner, "saves", "save.srm"), used);
+            if (haveRom) File.WriteAllText(Path.Combine(inner, "rom.cfg"), rom + "\n");
+        });
+        var seen = quiver.ReadSettings(profile);
+        Check(quiver.CurrentData(profile) == data && seen.Values["video.scale"].GetInt32() == 5, "Quiver: the settings in recompdata are the ones shown");
+        Check(quiver.SaveSources(profile).Single() == Path.Combine(data, "saves") && quiver.MusicDirectory(profile) == Path.Combine(data, "music"), "Quiver: saves and music from recompdata");
+        if (haveRom) Check(seen.Values[GameAdapter.RomId].GetString() == rom, "Quiver: the ROM it started the game with is known");
+        var outside = File.ReadAllText(Path.Combine(home, "config.ini"));
+        quiver.ApplySettings(profile, With(seen, "video.scale", OptionValue.From(4)), seen.Revision);
+        Check(File.ReadAllText(Path.Combine(data, "config.ini")).Contains("WindowScale = 4") && File.ReadAllText(Path.Combine(home, "config.ini")) == outside, "Quiver: a change is written to recompdata only");
+        if (haveRom)
+        {
+            var plan = quiver.BuildLaunchPlan(profile, quiver.ReadSettings(profile).Values, false);
+            Check(string.Join("|", plan.Arguments) == string.Join("|", "--no-launcher", "--rom", rom, "--data-dir", data), "Quiver: Play starts the game on recompdata");
+            if (exe is not null && File.Exists(exe))
+            {
+                // The real game with exactly those arguments: it reads and rewrites recompdata, keeps the save, and leaves the game folder alone.
+                var before = Directory.EnumerateFiles(home).Select(f => f + File.GetLastWriteTimeUtc(f).Ticks).Order().ToArray();
+                var start = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
+                foreach (var a in plan.Arguments.Concat(new[] { "--unpaced", "--exit-at-frame", "120" })) start.ArgumentList.Add(a);
+                start.Environment["SDL_AUDIODRIVER"] = "dummy"; start.Environment["SDL_VIDEODRIVER"] = "dummy";
+                using var process = Process.Start(start)!;
+                var output = process.StandardOutput.ReadToEndAsync();
+                await process.StandardError.ReadToEndAsync(); await output;
+                if (!process.WaitForExit(120_000)) { process.Kill(true); throw new Exception("FAIL: the game did not finish 120 frames"); }
+                Check(process.ExitCode == 0 && File.Exists(Path.Combine(data, "last_run_report.json")), "the game runs on recompdata");
+                Check(File.ReadAllBytes(Path.Combine(data, "saves", "save.srm")).AsSpan().IndexOf("CAPCOM!!"u8) >= 0
+                    && Directory.EnumerateFiles(home).Select(f => f + File.GetLastWriteTimeUtc(f).Ticks).Order().SequenceEqual(before), "the save is kept; the game folder is untouched");
+            }
+        }
+
+        // Saves in both places: asked once, nothing changed, and either answer is followed.
+        var (both, bothHome, bothData) = Copy("both", (folder, inner) =>
+        {
+            File.WriteAllText(Path.Combine(folder, "config.ini"), Ini);
+            File.WriteAllText(Path.Combine(inner, "config.ini"), Ini.Replace("WindowScale = 3", "WindowScale = 5"));
+            if (haveRom) File.WriteAllText(Path.Combine(inner, "rom.cfg"), rom + "\n");
+            File.WriteAllBytes(Path.Combine(folder, "saves", "save.srm"), used);
+            File.WriteAllBytes(Path.Combine(inner, "saves", "save0.sav"), blank);
+        });
+        var ask = both.ReadSettings(profile);
+        Check(both.Definition.Options.Any(option => option.Id == GameAdapter.DataId), "both: the choice is offered");
+        if (haveRom) Check(both.CheckReady(profile, ask.Values) is { Ready: false } no && no.Summary.Contains("two places"), "both: Play asks which saves to use");
+        both.ApplySettings(profile, With(ask, GameAdapter.DataId, OptionValue.From(DataFolder.Game)), ask.Revision);
+        var own = both.ReadSettings(profile);
+        Check(own.Values["video.scale"].GetInt32() == 3 && both.CurrentData(profile) == bothHome, "both: this game's folder chosen");
+        if (haveRom) Check(both.CheckReady(profile, own.Values).Ready && !both.BuildLaunchPlan(profile, own.Values, false).Arguments.Contains("--data-dir"), "both: then Play starts as before");
+        both.ApplySettings(profile, With(own, GameAdapter.DataId, OptionValue.From(DataFolder.Launcher)), own.Revision);
+        var theirs = both.ReadSettings(profile);
+        Check(theirs.Values["video.scale"].GetInt32() == 5 && both.CurrentData(profile) == bothData, "both: the launcher's folder chosen");
+        if (haveRom) Check(both.CheckReady(profile, theirs.Values).Ready, "both: ready once chosen");
+        Check(File.ReadAllText(Path.Combine(bothHome, "config.ini")) == Ini && File.ReadAllText(Path.Combine(bothData, "config.ini")).Contains("WindowScale = 5")
+            && File.Exists(Path.Combine(bothHome, "saves", "save.srm")) && File.Exists(Path.Combine(bothData, "saves", "save0.sav")), "both: choosing changes neither folder");
+
+        // Only the game folder has saves: those are used. No saves: where the settings are, or a launcher's still empty folder in a fresh copy.
+        var (_, mine, _) = Copy("mine", (folder, inner) => { File.WriteAllText(Path.Combine(inner, "config.ini"), Ini); File.WriteAllBytes(Path.Combine(folder, "saves", "save.srm"), used); });
+        Check(DataFolder.For(mine, null) == new DataFolder.Choice(mine, false), "saves only in the game folder: used without asking");
+        var (_, old, _) = Copy("old", (folder, _) => File.WriteAllText(Path.Combine(folder, "config.ini"), Ini));
+        Check(DataFolder.For(old, null).Folder == old, "an empty recompdata does not hide the game folder's settings");
+        var (fresh, freshHome, freshData) = Copy("fresh", (folder, _) => File.WriteAllText(Path.Combine(folder, "config.default.ini"), Ini));
+        var first = fresh.ReadSettings(profile);
+        fresh.ApplySettings(profile, With(first, "video.scale", OptionValue.From(4)), first.Revision);
+        Check(File.ReadAllText(Path.Combine(freshData, "config.ini")).Contains("WindowScale = 4") && !File.Exists(Path.Combine(freshHome, "config.ini")), "a fresh launcher copy: the first setting goes to recompdata, from the shipped defaults");
+        var outer = Path.Combine(root, "appimage", DataFolder.Name);
+        var (_, nested, _) = Copy("appimage/" + DataFolder.Name + "/breath-of-fire-recomp", (_, inner) => File.WriteAllText(Path.Combine(inner, "config.ini"), Ini), outer);
+        Check(DataFolder.LauncherFolder(nested) == outer && DataFolder.For(nested, null).Folder == outer, "the AppImage's own copy inside recompdata uses recompdata");
+        Check(DataFolder.LauncherFolder(game) is null && adapter.CurrentData(profile) == adapter.CurrentFolder(profile)
+            && adapter.Definition.Options.All(option => option.Id != GameAdapter.DataId), "without recompdata nothing changes and no choice is shown");
+    }
+
     // ---- UI sounds from the ROM: the game folder's stand-in exe cannot make them, so none, and a stamp stops retries
     if (haveRom)
     {
