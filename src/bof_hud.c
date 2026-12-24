@@ -12,6 +12,7 @@
  *   GBA battle UI   src/bof_gbaui.c (option, off by default): the GBA release's party panels over the battle strip.
  *   speedrun timer  src/bof_timer.c, in the corner its option names.
  *   captions        src/bof_tts.c: the page being read aloud.
+ *   text pack       src/bof_textpack.c (option, off by default): dialogue in the player's own translation and font.
  *
  * All of it hides while the screen is blanked or fading (INIDISP brightness below 15), so nothing floats over a
  * black transition.
@@ -38,6 +39,7 @@
 #include "bof_timer.h"
 #include "bof_tts.h"
 #include "bof_gbaui.h"
+#include "bof_textpack.h"
 
 static uint16_t rd16(unsigned a) { return (uint16_t)(g_ram[a] | g_ram[a + 1] << 8); }
 
@@ -231,6 +233,7 @@ void BofHudOnMachineReady(void)
     }
 
     snes_hud_register_draw(BofGbaPortraitsDraw);   /* the faces first: the menu notes go over them */
+    snes_hud_register_draw(BofTextPackDraw);
     snes_hud_register_draw(draw_menus);
     snes_hud_register_draw(draw_enemy_hp);
     snes_hud_register_draw(BofGbaUiDraw);   /* under the captions and the timer */

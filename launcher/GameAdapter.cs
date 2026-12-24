@@ -98,6 +98,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         options.AddRange(NativeConfig.Options.Where(option => option.Section == DefinitiveSection));
         options.AddRange(NativeConfig.Options.Where(option => option.Section != DefinitiveSection));
         options.Add(NativeConfig.PalettePack(data));
+        options.Add(NativeConfig.TextPack(data));
         options.Add(ArchipelagoTools.KeyItemsOption);      /* launcher-only, for the player YAML; last on the Archipelago page */
         options.Add(ArchipelagoTools.ProgressionOption);
         // Colours from the title logo: ember-black ground, fire orange, the lettering's purple. The logo itself is cut from

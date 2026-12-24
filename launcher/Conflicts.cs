@@ -80,6 +80,8 @@ public static class Conflicts
         if (On("play.de_levels")) Block("Definitive levels brings its own EXP table for everyone, Nina included.", "fix.nina_exp");   // bof_gamedata.c
         if (On("play.de_art") && hasDefinitive && V(NativeConfig.PalettePackId) is not ("" or "off"))
             Note("Definitive art is on: colours it changed no longer match the pack, and stay as the art has them.", NativeConfig.PalettePackId);     // bof_palpack.c matches the original colours
+        if (V(NativeConfig.TextPackId) is not ("" or "off") && (translation || script))
+            Block("Works with the original English script only: set Language to English to use it.", NativeConfig.TextPackId);       // bof_textpack.c, load_pack
         if (On("play.uncap") && !On("play.de_balance") && !On("fix.damage_overflow"))
             Note("Recommended with Uncapped ATK: without this fix, a fighter with more than 655 ATK hits far too weakly.", "fix.damage_overflow");
 

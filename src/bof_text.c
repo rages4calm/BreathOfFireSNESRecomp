@@ -16,6 +16,7 @@
  * The choice is kept in text_speed.txt beside the executable and applies at once. Only the printing changes:
  * the page and button waits are the game's own. mod_hook in recomp/bank80.cfg. */
 #include "bof_text.h"
+#include "bof_textpack.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +75,7 @@ static int battle_watch_point(const CpuState *cpu)
 uint32 BofTextGlyph(CpuState *cpu, uint32 pc24)
 {
     static int frame = -1, count;
+    BofTextPackAfterGlyph(cpu);
     if (s_mode == kOriginal) return 0;
     if (frame != snes_frame_counter) { frame = snes_frame_counter; count = 0; }
     if (++count >= (s_mode == kFast ? 2 : kCapPerFrame) || battle_watch_point(cpu)) return (pc24 & 0xFF0000u) | 0xBAA3u;

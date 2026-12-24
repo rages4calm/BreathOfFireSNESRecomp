@@ -465,6 +465,7 @@ This project stands on other people's work. Thank you to all of them.
   **Vegetal Translations** (Spanish), **Terminus Traduction** (French) and **Clomax** (Italian).
 
 **Shaders**
+- [stb_truetype](https://github.com/nothings/stb) by Sean Barrett (public domain or MIT) reads the font of a text pack.
 - [librashader](https://github.com/SnowflakePowered/librashader) and libretro's
   [slang-shaders](https://github.com/libretro/slang-shaders): CRT-Royale (TroggleMonkey), crt-guest-advanced
   (guest(r)), crt-geom (cgwg), crt-easymode (EasyMode), ScaleFX (Sp00kyFox) and the NTSC filter (blargg).

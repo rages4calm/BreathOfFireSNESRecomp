@@ -63,6 +63,7 @@
 #include <string.h>
 #include "bof_fieldguide.h"
 #include "bof_palpack.h"
+#include "bof_textpack.h"
 #include "bof_progress.h"
 #include "bof_touch.h"
 #include "bof_battlespeed.h"
@@ -94,6 +95,7 @@ static void BofOnMachineReady(void)
     BofApOnMachineReady();      /* after the randomizer: its save folder wins when both are set */
     BofMusicOnMachineReady();
     BofTextOnMachineReady();
+    BofTextPackOnMachineReady();
     BofRunOnMachineReady();
     BofWideOnMachineReady();
     BofAssistOnMachineReady();

@@ -31,6 +31,7 @@ try
     // Palette packs are listed from the game folder's packs/ when the adapter is built; palettes-*.txt is the game's own listing.
     Directory.CreateDirectory(Path.Combine(game, "packs"));
     File.WriteAllText(Path.Combine(game, "packs", "green_ryu.txt"), "slot 8 D10D6741 - - - - 1AE0 1240 0DA0 - 5C1C 4C10 3008 - - - - -\n");
+    Directory.CreateDirectory(Path.Combine(game, "languages")); File.WriteAllText(Path.Combine(game, "languages", "zh-CN.tsv"), "");
     File.WriteAllText(Path.Combine(game, "packs", "palettes-4097.txt"), "#slot 0 00000000\n");
     var adapter = new GameAdapter(Path.Combine(root, "data"), game);
     var profile = GameAdapter.Original;
@@ -199,6 +200,23 @@ try
     File.WriteAllText(Path.Combine(game, "palette_pack.txt"), "gone\n");
     Check(adapter.ReadSettings(profile).Values[NativeConfig.PalettePackId].GetString() == "off", "a pack that is not in packs/ shows Off, as the game plays");
     snapshot = adapter.ReadSettings(profile);
+
+    // ---- text pack, a trial (text_pack.txt, languages/<name>.tsv)
+    {
+        var packs = Path.Combine(game, "languages");
+        var row = adapter.Definition.Options.Single(o => o.Id == NativeConfig.TextPackId);
+        Check(row.Choices!.Select(c => c.Value).SequenceEqual(new[] { "off", "zh-CN" }), "text packs listed from languages/");
+        snapshot = adapter.ReadSettings(profile);
+        Check(snapshot.Values[NativeConfig.TextPackId].GetString() == "off", "no text pack by default");
+        values = snapshot.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
+        values[NativeConfig.TextPackId] = OptionValue.From("zh-CN");
+        adapter.ApplySettings(profile, values, snapshot.Revision);
+        Check(File.ReadAllText(Path.Combine(game, "text_pack.txt")).Trim() == "zh-CN" && adapter.ReadSettings(profile).Values[NativeConfig.TextPackId].GetString() == "zh-CN", "text_pack.txt written and read back");
+        File.Delete(Path.Combine(packs, "zh-CN.tsv"));
+        Check(adapter.ReadSettings(profile).Values[NativeConfig.TextPackId].GetString() == "off", "a text pack that is gone shows Off, as the game plays");
+        File.Delete(Path.Combine(game, "text_pack.txt"));
+        snapshot = adapter.ReadSettings(profile);
+    }
 
     // ---- colour filter, fast-forward speed (config.ini) and fast-forward music (ff_music.txt)
     Check(snapshot.Values["video.color_filter"].GetString() == "none" && snapshot.Values["video.color_filter_strength"].GetInt32() == 70

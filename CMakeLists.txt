@@ -100,6 +100,7 @@ target_sources(BreathOfFireSNESRecomp PRIVATE
     src/bof_fieldguide.c
     src/bof_fieldguide_ui.c
     src/bof_palpack.c
+    src/bof_textpack.c
     src/bof_touch.c
 )
 

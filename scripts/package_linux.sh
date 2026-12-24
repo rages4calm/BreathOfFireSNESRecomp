@@ -37,7 +37,7 @@ rm -f "$STAGE"/*.pdb "$STAGE"/*.dbg
 
 echo "== docs, licenses, Archipelago world, recomplauncher.json"
 cp README.md LICENSE "$STAGE/"
-cp docs/CONTROLS.md docs/GBA_BATTLE_UI.md docs/LANGUAGES.md docs/MUSIC.md docs/RETROACHIEVEMENTS.md docs/ARCHIPELAGO.md "$STAGE/docs/"
+cp docs/CONTROLS.md docs/GBA_BATTLE_UI.md docs/LANGUAGES.md docs/TEXT_PACKS.md docs/MUSIC.md docs/RETROACHIEVEMENTS.md docs/ARCHIPELAGO.md "$STAGE/docs/"
 cp launcher/README.md "$STAGE/docs/COMPANION.md"
 python -I tools/apworld/build_apworld.py --out "$STAGE/archipelago/bof.apworld"
 python -I scripts/make_recomplauncher.py "$STAGE/config.default.ini" "$STAGE/recomplauncher.json"

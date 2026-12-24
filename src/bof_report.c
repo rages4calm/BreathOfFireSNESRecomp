@@ -27,7 +27,7 @@ static const char *const kOptionFiles[] = {
     "ff_music", "fieldguide_key", "fieldguide_window", "fix_damage_overflow", "flash", "full_bag", "gba_colors", "gold",
     "language", "menu_acchelp", "menu_compare", "menu_equip", "menu_exp", "menu_owned", "menu_spell", "mouse",
     "mouse_pointer", "music", "nina_exp", "palette_pack", "party_rotate", "portraits", "run", "shared_exp",
-    "smooth_motion", "spoiler", "stats", "stretch", "text_speed", "timer", "timer_corner", "timer_start", "tts",
+    "smooth_motion", "spoiler", "stats", "stretch", "text_pack", "text_speed", "timer", "timer_corner", "timer_start", "tts",
     "tts_captions", "tts_rate", "tts_voice", "uncap", "wave", "widescreen",
 };
 

@@ -147,6 +147,26 @@ public static class NativeConfig
         "Recolours characters and enemies with a pack someone made: put its .txt file in the packs folder beside the game (see PALETTE_PACKS.md). Only the picture changes; the game, its saves and achievements are not touched. No packs come with the game. Also in the in-game settings; applies at once.",
         Choices: new[] { new ChoiceItem("off", "Off") }.Concat(PaletteFiles(gameFolder).Select(name => new ChoiceItem(name, name.Replace('_', ' ')))).ToArray());
 
+    // ---------------------------------------------------------------- text packs, a trial (src/bof_textpack.c): text_pack.txt, languages/<name>.tsv
+
+    public const string TextPackId = "game.text_pack", TextPackFile = "text_pack.txt", TextPacksFolder = "languages";
+
+    public static string[] TextPackFiles(string gameFolder)
+    {
+        try
+        {
+            var dir = Path.Combine(gameFolder, TextPacksFolder);
+            if (gameFolder.Length == 0 || !Directory.Exists(dir)) return Array.Empty<string>();
+            return Directory.EnumerateFiles(dir, "*.tsv").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).Take(23).ToArray();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return Array.Empty<string>(); }
+    }
+
+    /// <summary>The "Text pack (trial)" row, its choices read from the languages folder.</summary>
+    public static OptionDefinition TextPack(string gameFolder) => new(TextPackId, "Language", "Text pack (trial)", OptionKind.Choice, OptionValue.From("off"),
+        "Story dialogue in a script the game's own letters cannot show, such as Chinese. Put the pack's .tsv file and a font (.ttf, .otf or .ttc) you trust in the languages folder (see TEXT_PACKS.md). Lines the pack does not have, and menus and battles, stay English. Needs the Language set to English. None come with the game. Also in the in-game settings; applies at once.",
+        Choices: new[] { new ChoiceItem("off", "Off") }.Concat(TextPackFiles(gameFolder).Select(name => new ChoiceItem(name, name))).ToArray());
+
     /// <summary>Battle options from src/bof_assist.c: each is one word in its own file beside the game.</summary>
     private sealed record WordOption(OptionDefinition Option, string File);
 
@@ -535,6 +555,9 @@ public static class NativeConfig
         var (pack, packRevision) = FirstWord(gameFolder, PalettePackFile);
         values[PalettePackId] = OptionValue.From(pack is not null && PaletteFiles(gameFolder).FirstOrDefault(name => name.Equals(pack, StringComparison.OrdinalIgnoreCase)) is { } known ? known : "off");
         revision += "+" + packRevision;
+        var (textPack, textPackRevision) = FirstWord(gameFolder, TextPackFile);
+        values[TextPackId] = OptionValue.From(textPack is not null && TextPackFiles(gameFolder).FirstOrDefault(name => name.Equals(textPack, StringComparison.OrdinalIgnoreCase)) is { } found ? found : "off");
+        revision += "+" + textPackRevision;
         var (rando, randoRevision) = new NativeFileStore(Path.Combine(gameFolder, RandomizerFile)).ReadIni();
         foreach (var (option, key) in Rando)
         {
@@ -632,6 +655,8 @@ public static class NativeConfig
         if (Changed(PortraitsId)) edits.Add(TextEdit(gameFolder, PortraitsFile, after[PortraitsId].GetString()!));
         if (after.ContainsKey(PalettePackId) && before.ContainsKey(PalettePackId) && Changed(PalettePackId))
             edits.Add(TextEdit(gameFolder, PalettePackFile, after[PalettePackId].GetString()!));
+        if (after.ContainsKey(TextPackId) && before.ContainsKey(TextPackId) && Changed(TextPackId))
+            edits.Add(TextEdit(gameFolder, TextPackFile, after[TextPackId].GetString()!));
         if (Rando.Any(r => Changed(r.Option.Id)))
         {
             var store = new NativeFileStore(Path.Combine(gameFolder, RandomizerFile));
@@ -685,7 +710,7 @@ public static class NativeConfig
     }
 
     /// <summary>The one-word option files beside the game.</summary>
-    public static IEnumerable<string> WordFiles => new[] { LanguageFile, MusicFile, TextSpeedFile, RunFile, BattleSidesFile, PalettePackFile }.Concat(Assists.Select(a => a.File));
+    public static IEnumerable<string> WordFiles => new[] { LanguageFile, MusicFile, TextSpeedFile, RunFile, BattleSidesFile, PalettePackFile, TextPackFile }.Concat(Assists.Select(a => a.File));
 
     private static FileEdit TextEdit(string gameFolder, string file, string word)
     {

@@ -97,6 +97,11 @@ Changing the language in the settings menu was checked headlessly (`SNESRECOMP_S
 shows the running language, marks a different choice NEXT LAUNCH, and writes `language.txt`. The route's save
 and reload went to `saves/fr/save.srm` in French and `saves/save.srm` in English.
 
+## Chinese, Japanese, Korean: text packs (trial)
+
+A script with thousands of characters does not fit the game's 256-letter font. For those there is a trial that reads
+dialogue from a text file and draws it with a font, both the player's own: [TEXT_PACKS.md](TEXT_PACKS.md).
+
 ## German: tried, then dropped (2026-12-15)
 
 The German translation (snes-projects.de v1.10) was made to work and then taken out on purpose. It is not
