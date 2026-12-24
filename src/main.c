@@ -45,6 +45,7 @@
 #include "bof_definitive.h"
 #include "bof_debalance.h"
 #include "bof_widescreen.h"
+#include "bof_testtools.h"
 #include "bof_stats.h"
 #include "bof_timer.h"
 #include "bof_tts.h"
@@ -117,6 +118,7 @@ static void BofOnMachineReady(void)
     BofFieldGuideOnMachineReady();   /* after the stats: it listens to their events */
     BofPalPackOnMachineReady();
     BofTouchOnMachineReady();
+    BofTestToolsOnMachineReady();
 }
 
 /* Real frames only (run-ahead's speculative frames run inside RtlRunFrame): stats observer, then the timer. */

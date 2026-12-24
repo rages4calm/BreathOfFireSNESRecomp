@@ -109,6 +109,9 @@ public static class Conflicts
 
         // ---- settings that belong to another one
         if (V("video.widescreen") == "false") Block("Only used with Widescreen on.", "video.widescreen_shape", NativeConfig.BattleSidesId);
+        if (V("video.integer") == "true") Block("No effect while Whole-number scaling is on.", "video.stretch");
+        else if (On("video.stretch")) Block("No effect while Stretch to fill the screen is on.", "video.aspect");
+        if (On("video.stretch") && V("video.widescreen") != "false") Note("With Widescreen on, the menus keep their black sides. Turn it off to stretch everything.", "video.stretch");
         if (V("video.shader").Length > 0)
         {
             Block("No effect while a Shader is on. Set Shader to None to use it.", "video.smooth_motion");                  // bof_motion.c

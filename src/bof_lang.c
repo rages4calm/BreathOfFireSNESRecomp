@@ -224,10 +224,12 @@ uint32 BofScriptText1(CpuState *cpu, uint32 pc24)
     if (a) { cpu->A = (uint16_t)a; cpu->ram[0x0F44] = (uint8_t)(a >> 16); }
     return 0;
 }
-/* $80:B5E7: the address and bank are in $0F42-$0F44. */
+/* $80:B5E7: the address and bank are in $0F42-$0F44. The first routine comes through here too, once it has written its
+ * message with the numbers and names filled in to $7E:5900 (a battle's "n EP and n GP acquired"): that address stays. */
 uint32 BofScriptText2(CpuState *cpu, uint32 pc24)
 {
     (void)pc24;
+    if (cpu->ram[0x0F44] == 0x7E) return 0;
     const uint32_t a = script_address(cpu->X);
     if (a) put24(cpu, 0x0F42, a);
     return 0;

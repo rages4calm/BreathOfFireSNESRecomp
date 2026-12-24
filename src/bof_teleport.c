@@ -54,7 +54,7 @@ void BofTeleportOnMachineReady(void)
  *                      $94:F2FC for both kinds (scripted: $8B:B3FF + script, random: $8B:B300 + group*4 + roll).
  *   BOF_BATTLE_BG=hex  and uses this battle background ($94:ED23 STA $0C88; 103 of them).
  *   BOF_MSG_PROBE=1    prints when the third message path ($80:BBDE, field message type 6) runs. */
-static int s_formation = -1, s_bg = -1;
+static int s_formation = -1, s_bg = -1, s_once;
 
 static void ArmTests(void)
 {
@@ -64,6 +64,16 @@ static void ArmTests(void)
     if (m && *m) snes_mod_hook_arm(0x80BBDEu, true);
 }
 
+/* The robot player (src/bof_testtools.c): the next battle only. */
+void BofTestNextBattle(int formation, int bg)
+{
+    s_formation = formation;
+    s_bg = bg;
+    s_once = 1;
+    if (formation >= 0) snes_mod_hook_arm(0x94F2FCu, true);
+    if (bg >= 0) snes_mod_hook_arm(0x94ED23u, true);
+}
+
 /* Also armed by the progress recorder (src/bof_progress.c), which only reads the formation: one hook per PC. */
 uint32 BofTestFormation(CpuState *cpu, uint32 pc24)
 {
@@ -71,6 +81,7 @@ uint32 BofTestFormation(CpuState *cpu, uint32 pc24)
     if (s_formation >= 0) {
         fprintf(stderr, "[bof_test] formation %02X -> %02X\n", cpu->A & 0xFF, s_formation);
         cpu->A = (uint16)((cpu->A & 0xFF00) | s_formation);
+        if (s_once) s_formation = -1;
     }
     BofProgressFormation(cpu->A & 0xFF);
     return 0;
@@ -80,6 +91,7 @@ uint32 BofTestBattleBg(CpuState *cpu, uint32 pc24)
 {
     (void)pc24;
     if (s_bg >= 0) cpu->A = (uint16)((cpu->A & 0xFF00) | s_bg);
+    if (s_once) s_bg = -1;
     return 0;
 }
 

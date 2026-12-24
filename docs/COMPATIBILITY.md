@@ -44,6 +44,7 @@ RetroAchievements stay on with every Definitive part except the rewritten story.
 | Battle UI: GBA, Portraits: GBA | Your own Breath of Fire (USA) GBA ROM |
 | GBA colours | Battle UI or Portraits set to GBA |
 | Widescreen shape, Widescreen battle sides | Widescreen on |
+| Stretch to fill the screen | Whole-number scaling off. Turn Widescreen off too, or menus keep their black sides |
 | Smooth motion | No shader |
 | Colour filter strength | A colour filter |
 | Encounter rate | Random battles on |

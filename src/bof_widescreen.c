@@ -62,6 +62,7 @@
 #include "bof_motion.h"
 #include "bof_wave.h"
 #include "bof_flash.h"
+#include "bof_fieldguide.h"
 #include <SDL3/SDL.h>
 
 extern int snes_frame_counter;
@@ -306,6 +307,287 @@ static void Islands(int layer, int cam_x, int cam_y)
             if (cols[j] >= 0 && cols[j] < 32) Flood(s_island[layer], rows[i], cols[j]);
 }
 
+/* ---- the room within its island ---------------------------------------------- */
+
+/* Outdoor areas and caves are packed side by side on the sheet, and a piece can hold a strip of another one. The
+ * original's picture never leaves what the camera can show from where the hero can walk; the side areas could, and
+ * showed the forest, the bridge or the cave of another area cut off in mid-air (found by the robot player,
+ * 2026-12-23). So on the map's own layer, for each band of 16 metatile rows:
+ *   - a column the original's camera can show is shown: the hero's ground is flooded from him and the map's doors;
+ *   - beyond it a column is shown while it joins the one before it as the room's own columns join each other
+ *     (nearly every pair of metatiles across the border also stands side by side in the room), and, in a house or
+ *     a cave, holds no ground of another area;
+ *   - from the first column that does not join, the room's own edge goes on: its last columns again, by the period
+ *     they repeat with best.
+ * BG2 follows BG1. BOF_WS_ROOM=0 turns it off. */
+enum { kCols = 512, kRows = 4096, kBands = 256, kPlain = 16 };
+static uint8_t s_seen[kRows * kCols / 8], s_reach[kRows * kCols / 8];
+static uint8_t s_other[kRows * kCols / 8], s_scenery[kRows * kCols / 8];   /* RoomOther() */
+static uint8_t s_pairs[8192];                 /* metatile pairs seen side by side in the room (a hash set) */
+static int16_t s_from[kBands][2][kCols];      /* the source column, growing right [0] or left [1]; -1 the void, -2 as it is */
+static uint8_t s_band_done[kBands];
+static int s_room_on;                         /* this frame */
+static uint32_t s_room_built;                 /* the frame of the last RoomBuild */
+static int s_room_map = -1, s_room_lx, s_room_ly, s_room_dark = 1;
+
+#define BIT(set, cx, cy) ((set)[((unsigned)(cy) * kCols + (unsigned)(cx)) >> 3] >> ((cx) & 7) & 1)
+#define PUT(set, cx, cy) ((set)[((unsigned)(cy) * kCols + (unsigned)(cx)) >> 3] |= (uint8_t)(1 << ((cx) & 7)))
+
+static unsigned Meta(int cx, int cy)   /* two of the metatile's BG words: enough to tell metatiles apart */
+{
+    const unsigned x = (unsigned)cx * 16, y = (unsigned)cy * 16, chunk = ChunkAt(x, y);
+    return EntryAs(0x0CC0, x, y, chunk) | (unsigned)EntryAs(0x0CC0, x + 8, y + 8, chunk) << 16;
+}
+static unsigned PairBit(unsigned a, unsigned b) { return ((a * 0x9E3779B1u) ^ (b * 0x85EBCA6Bu + (b >> 13))) >> 16 & 0xFFFF; }
+
+static int RoomSee(int cx, int cy)   /* the original's picture with the hero on metatile (cx, cy); 1 = something new */
+{
+    int fresh = 0;
+    if (cx >= 8 && cx < kCols - 24 && cy >= 7 && cy < kRows - 7) {   /* a row at a time: 17 bits (every host is little-endian) */
+        const uint32_t bits = 0x1FFFFu << ((cx - 8) & 7);
+        uint8_t *p = s_seen + ((unsigned)(cy - 7) * kCols + (unsigned)(cx - 8)) / 8;
+        for (int i = 0; i < 15; i++, p += kCols / 8) {
+            uint32_t v;
+            memcpy(&v, p, 4);
+            if ((v & bits) == bits) continue;
+            v |= bits;
+            memcpy(p, &v, 4);
+            fresh = 1;
+        }
+        return fresh;
+    }
+    for (int y = cy - 7; y <= cy + 7; y++)
+        for (int x = cx - 8; x <= cx + 8; x++)
+            if (x >= 0 && x < kCols && y >= 0 && y < kRows && !BIT(s_seen, x, y)) { PUT(s_seen, x, y); fresh = 1; }
+    return fresh;
+}
+
+static void RoomPairs(void)
+{
+    memset(s_pairs, 0, sizeof s_pairs);
+    memset(s_band_done, 0, sizeof s_band_done);
+    for (int y = 0; y < kRows; y++) {
+        const uint8_t *row = s_seen + y * (kCols / 8);
+        unsigned last = 0;
+        int have = 0;
+        for (int x = 0; x < kCols; x++) {
+            if (!(x & 7) && !row[x >> 3]) { x += 7; have = 0; continue; }
+            if (!(row[x >> 3] >> (x & 7) & 1)) { have = 0; continue; }
+            const unsigned m = Meta(x, y);
+            if (have) { const unsigned h = PairBit(last, m); s_pairs[h >> 3] |= (uint8_t)(1 << (h & 7)); }
+            last = m;
+            have = 1;
+        }
+    }
+}
+
+static void RoomBuild(void)
+{
+    const uint64_t t0 = SDL_GetPerformanceCounter();
+    static uint32_t stack[65536];
+    int n = 0, cells = 0;
+    memset(s_seen, 0, sizeof s_seen);
+    memset(s_reach, 0, sizeof s_reach);
+    memset(s_other, 0, sizeof s_other);
+    memset(s_scenery, 0, sizeof s_scenery);
+#define SEED(cx, cy) do { const int cx_ = (cx), cy_ = (cy); if (n < 65536 && cx_ >= 0 && cx_ < kCols && cy_ >= 0 && cy_ < kRows && \
+        !BIT(s_reach, cx_, cy_)) { PUT(s_reach, cx_, cy_); stack[n++] = (uint32_t)(cy_ << 9 | cx_); } } while (0)
+    const int hero_x = W(0x1006) >> 4, hero_y = W(0x1009) >> 4;
+    SEED(hero_x, hero_y);
+    FgDoor d[80];
+    const int doors = BofFgDoors(W(0x0C8E) & 0x7FFF, d, 80);
+    for (int i = 0; i < doors; i++) {
+        const int x = d[i].sx >> 4, y = d[i].sy >> 4;
+        SEED(x, y);
+        for (int k = -1; k <= 1; k += 2) if (y + k >= 0 && y + k < kRows && BofFgWalkable((unsigned)x * 16, (unsigned)(y + k) * 16)) SEED(x, y + k);
+    }
+    while (n && cells++ < 60000) {
+        const int x = (int)(stack[--n] & 511), y = (int)(stack[n] >> 9);
+        RoomSee(x, y);
+        /* Past a way out he is somewhere else; but where he stands on one (stairs, in a scene) the room is beside it. */
+        const int out = BofFgWalkable((unsigned)x * 16, (unsigned)y * 16) == 2;
+        if (out && (x != hero_x || y != hero_y)) continue;
+        static const int8_t step[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int i = 0; i < 4; i++) {
+            const int x2 = x + step[i][0], y2 = y + step[i][1];
+            if (x2 < 0 || x2 >= kCols || y2 < 0 || y2 >= kRows) continue;
+            const int k = BofFgWalkable((unsigned)x2 * 16, (unsigned)y2 * 16);
+            if (out ? k == 1 : k) SEED(x2, y2);
+        }
+    }
+#undef SEED
+    if (s_log > 0) fprintf(stderr, "[bof_ws] room: map %X, %d cells, %.2f ms\n", W(0x0C8E), cells, 1000.0 * (double)(SDL_GetPerformanceCounter() - t0) / (double)SDL_GetPerformanceFrequency());
+}
+
+/* Ground he cannot reach is another area's when it has a way out of its own; without one it is this room's scenery. */
+static int RoomOther(int cx, int cy)
+{
+    static uint32_t stack[8192];
+    static uint8_t mark[kRows * kCols / 8];
+    if (BIT(s_other, cx, cy)) return 1;
+    if (BIT(s_scenery, cx, cy) || BIT(s_reach, cx, cy) || !BofFgWalkable((unsigned)cx * 16, (unsigned)cy * 16)) return 0;
+    int n = 0, all = 0, out = 0;
+    memset(mark, 0, sizeof mark);
+    stack[n++] = (uint32_t)(cy << 9 | cx);
+    PUT(mark, cx, cy);
+    while (all < n && !out) {   /* the list is kept: every cell of it gets the answer */
+        const int x = (int)(stack[all] & 511), y = (int)(stack[all] >> 9);
+        all++;
+        const int k = BofFgWalkable((unsigned)x * 16, (unsigned)y * 16);
+        if (k == 2) { out = 1; break; }
+        static const int8_t step[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int i = 0; i < 4; i++) {
+            const int x2 = x + step[i][0], y2 = y + step[i][1];
+            if (x2 < 0 || x2 >= kCols || y2 < 0 || y2 >= kRows || n >= 8192 || BIT(mark, x2, y2)) continue;
+            if (BIT(s_other, x2, y2)) out = 1;
+            if (!BofFgWalkable((unsigned)x2 * 16, (unsigned)y2 * 16)) continue;
+            PUT(mark, x2, y2);
+            stack[n++] = (uint32_t)(y2 << 9 | x2);
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        const int x = (int)(stack[i] & 511), y = (int)(stack[i] >> 9);
+        if (out) PUT(s_other, x, y); else PUT(s_scenery, x, y);
+    }
+    return out;
+}
+
+/* How the room's edge goes on past column `cut`: `period` columns, taken from `skip` columns inside it, over and over.
+ * The stretch that repeats itself best wins, so a fence post or a stair near the edge is not copied. Returns how badly
+ * it repeats (0 = exactly; 128 = nothing alike). */
+typedef struct { uint8_t period, skip; } Edge;
+static int RoomEdge(int cut, int step, int band, Edge *e)
+{
+    unsigned m[24][16];
+    int best = 9999;
+    for (int j = 0; j < 24; j++) {
+        const int z = cut - step * (j + 1);
+        for (int y = 0; y < 16; y++) m[j][y] = z >= 0 && z < kCols ? Meta(z, band * 16 + y) : 0;
+    }
+    for (int k = 1; k <= 8; k++)
+        for (int skip = 0; skip <= 6; skip++) {
+            int bad = 0;
+            for (int j = skip; j < skip + k; j++) for (int y = 0; y < 16; y++) bad += m[j][y] != m[j + k][y];
+            const int cost = bad * 8 / k + skip * 2 + (k > 1);
+            if (cost < best) { best = cost; e->period = (uint8_t)k; e->skip = (uint8_t)skip; }
+        }
+    return best;
+}
+static int EdgeColumn(Edge e, int cut, int step, int i)   /* the i-th column past the edge, in step with the room's own */
+{
+    int j = (-1 - i - e.skip) % e.period;
+    if (j < 0) j += e.period;
+    return cut - step * (e.skip + j + 1);
+}
+
+static Edge s_border[kBands][2];   /* how a room goes on past the sheet itself; period 0: it does not reach it */
+
+/* One band of the sheet: where each column that the original never shows comes from. */
+static void RoomBand(int band)
+{
+    uint8_t col[kCols];
+    const int outdoor = g_ram[0x0C90] == 1;
+    s_band_done[band] = 1;
+    for (int x = 0; x < kCols; x++) {
+        int any = 0;
+        for (int y = 0; y < 16 && !any; y++) any = BIT(s_seen, x, band * 16 + y);
+        col[x] = (uint8_t)any;
+    }
+    for (int left = 0; left < 2; left++) {
+        const int step = left ? -1 : 1, first = left ? kCols - 1 : 0;
+        int16_t *from = s_from[band][left];
+        int have = 0, cut = -1;
+        Edge edge = {1, 0};   /* cut: the first column past the room's edge */
+        for (int x = first; x >= 0 && x < kCols; x += step) {
+            from[x] = -2;
+            if (col[x]) { have = 1; cut = -1; from[x] = (int16_t)x; continue; }
+            const int back = left ? x + 1 : x - 1;
+            if (!have) continue;
+            if (cut < 0) {
+                /* no side area reaches farther than 270 px (32:9) past the original's picture */
+                int far = 1;
+                for (int k = 1; k <= 20 && far; k++) { const int z = x - step * k; if (z < 0 || z >= kCols) break; far = !col[z]; }
+                if (far) { have = 0; continue; }
+                int joined = 0, ground = 0;
+                for (int y = 0; y < 16; y++) {
+                    const int cy = band * 16 + y;
+                    const unsigned a = Meta(back, cy), b = Meta(x, cy), h = left ? PairBit(b, a) : PairBit(a, b);
+                    joined += a == b || (s_pairs[h >> 3] >> (h & 7) & 1);
+                    if (!outdoor && !ground) ground = RoomOther(x, cy);
+                }
+                if (joined >= 14 && !ground) { from[x] = (int16_t)x; continue; }
+                cut = x;
+                const int miss = RoomEdge(cut, step, band, &edge);
+                if (s_log > 0) fprintf(stderr, "[bof_ws] room: map %X band %d cut at %d going %d: joined %d, other %d, miss %d, period %d skip %d\n",
+                                       W(0x0C8E), band, x, step, joined, ground, miss, edge.period, edge.skip);
+                /* An edge that does not repeat (a stair, a slope) and a neighbour that joins it: leave the sheet as it is. */
+                if (joined >= 12 && miss > kPlain) { cut = -1; from[x] = (int16_t)x; continue; }
+            }
+            from[x] = (int16_t)EdgeColumn(edge, cut, step, abs(x - cut));
+        }
+        s_border[band][left].period = 0;   /* the sheet's own border */
+        if (have) RoomEdge(left ? -1 : kCols, step, band, &s_border[band][left]);
+    }
+}
+
+static void Room(int cam_x, int cam_y, int bright)
+{
+    static int off = -1, at_x, at_y;
+    if (off < 0) off = getenv("BOF_WS_ROOM") && getenv("BOF_WS_ROOM")[0] == '0';
+    s_room_on = !off && !s_prim && g_ram[0x0C90] >= 1 && g_ram[0x0C90] <= 3;
+    if (!s_room_on) return;
+    const int map = W(0x0C8E) & 0x7FFF, jump = abs(cam_x - s_room_lx) > 64 || abs(cam_y - s_room_ly) > 64;
+    if (!bright) s_room_dark = 1;
+    s_room_lx = cam_x;
+    s_room_ly = cam_y;
+    int fresh = 0;
+    /* The map number changes a few bright frames before a door's fade: the picture is still the old room's. */
+    if (s_room_map < 0 || jump || (map != s_room_map && s_room_dark)) {
+        s_room_map = map;
+        s_room_dark = 0;
+        s_room_built = snes_frame_counter;
+        RoomBuild();
+        at_x = at_y = -1;
+        fresh = 1;
+    }
+    /* The map number can be there before the hero is, or before its ground: measured again when he stands outside. */
+    const int hx = W(0x1006) >> 4, hy = W(0x1009) >> 4;
+    static int was_x, was_y;
+    if (!fresh && (hx != was_x || hy != was_y || snes_frame_counter - s_room_built == 30) && hx < kCols && hy < kRows &&
+        (!BIT(s_reach, hx, hy) || snes_frame_counter - s_room_built == 30) && BofFgWalkable((unsigned)hx * 16, (unsigned)hy * 16)) {
+        RoomBuild();
+        at_x = at_y = -1;
+        fresh = 1;
+    }
+    was_x = hx;
+    was_y = hy;
+    /* A scene can move the camera where he cannot walk: what the original shows is always the room's. */
+    const int cx = (cam_x + 128) >> 4, cy = (cam_y + 112) >> 4;
+    if (cx != at_x || cy != at_y) { at_x = cx; at_y = cy;
+        if (RoomSee(cx, cy)) {
+            if (s_log > 0 && !fresh) fprintf(stderr, "[bof_ws] room: the camera shows new ground at %d,%d on map %X\n", cx, cy, map);
+            fresh = 1;
+        }
+    }
+    if (fresh) RoomPairs();
+}
+
+/* Where the picture comes from for sheet pixel (x, y) of BG1: x itself, a column of the room's edge, or -1 the void. */
+static int RoomSource(int x, int y)
+{
+    const int band = y >> 8, left = x < s_room_lx + 128;
+    int c = x >> 4;
+    if (y < 0 || band >= kBands) return x;
+    if (!s_band_done[band]) RoomBand(band);
+    if (c < 0 || c >= kCols) {
+        const Edge e = s_border[band][left];
+        if (!e.period) return x;
+        c = EdgeColumn(e, c < 0 ? -1 : kCols, c < 0 ? -1 : 1, c < 0 ? -1 - c : c - kCols);
+    }
+    const int from = s_from[band][left][c];
+    return from == -2 ? c * 16 + (x & 15) : from < 0 ? -1 : from * 16 + (x & 15);
+}
+
 /* ---- the provider ----------------------------------------------------------- */
 
 static int s_world;   /* this frame: the world map */
@@ -453,6 +735,20 @@ static WsShadowSource Provide(void *context, uint32_t tx, uint32_t ty, uint16_t 
         *entry = Entry(D, (unsigned)x & 0x1FFF, (unsigned)y & 0x1FFF);
         return kWsShadowExact;
     }
+    if (s_room_on) {   /* BG2 takes the same step aside as BG1, when it is locked to it in whole tiles */
+        const int dx = layer ? s_tcam[0][0] - s_tcam[1][0] : 0, dy = layer ? s_tcam[0][1] - s_tcam[1][1] : 0;
+        if (!((dx | dy) & 7)) {
+            const int from = RoomSource(x + dx, y + dy);
+            if (from < 0) {
+                *entry = EntryAs(D, (unsigned)x & 0xFFFF, (unsigned)(y < 0 ? 0 : y) & 0xFFFF, 0);
+                return kWsShadowMarginOverride;
+            }
+            if (from != x + dx && !(layer && Meta(from >> 4, (y + dy) >> 4) == Meta((x + dx) >> 4, (y + dy) >> 4))) {
+                *entry = Entry(D, (unsigned)(from - dx), (unsigned)y);
+                return kWsShadowMarginOverride;
+            }
+        }
+    }
     const int r = y >> 8, c = x >> 8;
     if (x < 0 || y < 0 || r > 255 || c > 31 || !s_island[layer][r * 32 + c]) {
         /* Past the room: the void, drawn as the game draws a void chunk. */
@@ -518,6 +814,23 @@ static int s_active;   /* this frame is widened */
  * gives the object's screen x, and the piece is the one of x and x - 512 nearer to it. That x goes to
  * the PPU as the piece's full X. Pieces no object drew keep the nine-bit rule, with the bands the side
  * width really shows. */
+/* Scenes park people beside the room for later (before Morteo, in Cerl's castle): the original's picture never got
+ * there. In a side area a sprite is left out where the room's edge goes on instead of the sheet, and, in a house,
+ * where there is nothing but the same closed tile all around it (the black). */
+static int Parked(int x, int y)
+{
+    if (!s_room_on) return 0;
+    const int wx = s_tcam[0][0] + x + 8, wy = s_tcam[0][1] + y + 8, cx = wx >> 4, cy = wy >> 4;
+    if (wx < 0 || wy < 0) return 0;
+    if (RoomSource(wx, wy) != wx) return 1;
+    if (g_ram[0x0C90] != 2 || cx < 1 || cx > kCols - 2 || cy < 1 || cy > kRows - 2) return 0;
+    const unsigned m = Meta(cx, cy);
+    for (int j = -1; j <= 1; j++)
+        for (int i = -1; i <= 1; i++)
+            if (Meta(cx + i, cy + j) != m || BofFgWalkable((unsigned)(cx + i) * 16, (unsigned)(cy + j) * 16)) return 0;
+    return 1;
+}
+
 static void SpriteSides(void)
 {
     uint8_t right[16] = {0}, left[16] = {0}, owned[128];
@@ -535,6 +848,10 @@ static void SpriteSides(void)
             t = (t0 & 511) == x ? t0 : x - 1024;
         } else {
             t = x < 256 + side ? x : x - 512;
+        }
+        if (have && owned[s] && (t >= 256 || (t <= -16 && t > -512))) {
+            const int y = g_ppu->oam[2 * s] >> 8;
+            if (Parked(t, y < 224 ? y : y - 256)) t = x - 1024;
         }
         PpuWsSetOamFullX(g_ppu, s, (int16_t)t);   /* every slot, so none keeps an older frame's */
         if (t >= 256) right[s >> 3] |= (uint8_t)(1u << (s & 7));
@@ -640,6 +957,9 @@ static void FieldPolicy(const Ppu *ppu)
     int side = 0;
     if (active) {
         side = g_ppu->extraLeftRight;
+        memcpy(s_tcam, cam, sizeof cam);
+        s_room_on = 0;
+        if (!s_world && !prim) { Islands(0, cam[0][0], cam[0][1]); Room(cam[0][0], cam[0][1], s_bright); }
         for (int layer = prim; layer < 1 + second + prim; layer++) {
             if (!s_world && !(layer == 1 && s_fill >= 0)) Islands(layer, cam[layer][0], cam[layer][1]);
             WsShadowSetWorld(layer, (uint32_t)(cam[layer][0] + kBias), (uint32_t)(cam[layer][1] + kBias));
@@ -712,8 +1032,10 @@ static int InBattle(void) { return g_ram[0x0C89] != 0; }   /* set from the encou
 static int BattleLine(const struct Ppu *ppu)
 {
     const int h = ppu->hScroll[0] & 0x3FF, v = ppu->vScroll[0] & 0x3FF;
+    /* A hit shakes it by 3 pixels; Slam and its kind ripple it line by line, up to 64 to either side. */
+    const int far = InBattle() ? 0x60 : 0x10;
     return (ppu->bgmode & 7) == 1 && !(ppu->inidisp & 0x80) && ppu->bgXsc[0] == 0x51 &&
-           ((ppu->screenEnabled[0] | ppu->screenEnabled[1]) & 1) && h >= 0x2F0 && h <= 0x310 && v >= 0x2F0 && v <= 0x310;
+           ((ppu->screenEnabled[0] | ppu->screenEnabled[1]) & 1) && h >= 0x300 - far && h <= 0x300 + far && v >= 0x2F0 && v <= 0x310;
 }
 
 /* The choice is kept in battle_sides.txt beside the executable ("art", the
@@ -743,8 +1065,47 @@ static void SidesSet(void *ud, int value)
     fclose(f);
 }
 
+/* STRETCH: the whole picture, whatever its shape, fills the window (the host's IgnoreAspectRatio). Kept in stretch.txt
+ * ("on" / "off"); without the file config.ini's own IgnoreAspectRatio stands. */
+static int StretchGet(void *ud) { (void)ud; return g_config.ignore_aspect_ratio; }
+static void StretchSet(void *ud, int value)
+{
+    (void)ud;
+    g_config.ignore_aspect_ratio = value != 0;
+    char path[1100];
+    if (!snesrecomp_exe_dir_path("stretch.txt", path, sizeof path)) return;
+    FILE *f = fopen(path, "wb");
+    if (!f) { fprintf(stderr, "[ws] cannot write %s\n", path); return; }
+    fprintf(f, "%s\n", value ? "on" : "off");
+    fclose(f);
+}
+
+static void StretchReady(void)
+{
+    static const char *const kOffOn[] = { "OFF", "ON" };
+    char path[1100], word[8] = "";
+    if (snesrecomp_exe_dir_path("stretch.txt", path, sizeof path)) {
+        FILE *f = fopen(path, "r");
+        if (f) {
+            if (fscanf(f, "%7s", word) == 1) g_config.ignore_aspect_ratio = !strcmp(word, "on");
+            fclose(f);
+        }
+    }
+    SnesSettingItem it;
+    memset(&it, 0, sizeof it);
+    it.kind = kSnesSetting_Choice;
+    it.label = "STRETCH TO FILL";
+    it.choices = kOffOn;
+    it.count = 2;
+    it.get = StretchGet;
+    it.set = StretchSet;
+    it.help = "Stretches the picture to fill the whole screen, so everything looks wider. Turn Widescreen off as well: with it on, the menus keep their own black sides.";
+    snes_settings_menu_add(&it);
+}
+
 void BofWideOnMachineReady(void)
 {
+    StretchReady();
     char path[1100], word[32] = "";
     if (snesrecomp_exe_dir_path("battle_sides.txt", path, sizeof path)) {
         FILE *f = fopen(path, "r");
@@ -808,6 +1169,7 @@ int BofWideInBattle(void) { return s_battle; }
 /* Widescreen battles: the ground continues with its own tiles (engine
  * snes/ws_picture_extend.h, the wide method). */
 static WsPictureExtension s_ext;
+static int s_ext_side;   /* its columns a side */
 
 /* All 103 grounds were looked at, at 16:9, 21:9 and 32:9 (2026-12-22). On these sides the engine's first method looks
  * better: the wide one ends the wall early or bends it. By ground number ($7E:0C88), not by picture: some grounds are
@@ -845,9 +1207,11 @@ static bool BattleExtend(const struct Ppu *ppu, int number, int side)
 static WsShadowSource BattleProvide(void *context, uint32_t tx, uint32_t ty, uint16_t *entry)
 {
     (void)context;
-    /* Override, not MarginOverride: when a hit shakes the screen by 3 pixels, the tile across the edge is a side tile. */
-    return WsPictureExtensionEntry(&s_ext, (int)tx - (int)(kBias >> 3) - 32, (int)ty - (int)(kBias >> 3), entry)
-        ? kWsShadowOverride : kWsShadowMiss;
+    /* Override, not MarginOverride: when a hit shakes the screen by 3 pixels, the tile across the edge is a side tile.
+     * A ripple can pull in what lies past the last side tile: that tile again. */
+    int col = (int)tx - (int)(kBias >> 3) - 32;
+    if (col < -s_ext_side) col = -s_ext_side; else if (col > 31 + s_ext_side) col = 31 + s_ext_side;
+    return WsPictureExtensionEntry(&s_ext, col, (int)ty - (int)(kBias >> 3), entry) ? kWsShadowOverride : kWsShadowMiss;
 }
 static void BattlePolicy(const struct Ppu *ppu)
 {
@@ -884,7 +1248,7 @@ static void BattlePolicy(const struct Ppu *ppu)
                 WsPictureExtensionTouchUp(&s_ext, k, path);
             }
             fprintf(stderr, "[bof_ws] battle sides %016llx: ground %02X, %.1f/%.1f, %d tiles, %.1f ms%s\n", (unsigned long long)k, number, s_ext.score[0], s_ext.score[1], side, ms, dark ? " while black" : "");
-            key = k; key_side = side; key_ground = number;
+            key = k; key_side = s_ext_side = side; key_ground = number;
             memcpy(key_colours, ppu->cgram, sizeof key_colours);
         }
         key_dark = dark;

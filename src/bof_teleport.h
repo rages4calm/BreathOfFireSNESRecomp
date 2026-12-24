@@ -5,6 +5,7 @@
 
 /* Test-only door teleport (src/bof_teleport.c); does nothing unless BOF_TP is set. */
 void BofTeleportOnMachineReady(void);
+void BofTestNextBattle(int formation, int bg);   /* tests: the next battle only; -1 leaves it to the game */
 
 /* mod_hook callbacks declared in recomp/bank07.cfg. */
 uint32 BofTpMap(CpuState *cpu, uint32 pc24);

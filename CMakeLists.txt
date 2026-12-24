@@ -66,6 +66,7 @@ target_sources(BreathOfFireSNESRecomp PRIVATE
     src/bof_text.c
     src/bof_run.c
     src/bof_teleport.c
+    src/bof_testtools.c
     src/bof_assist.c
     src/bof_rando.c
     src/bof_rando_gen.c

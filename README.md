@@ -155,6 +155,8 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
   data (nothing is guessed or stretched), and objects past the old screen edge stay alive so nothing pops
   in. Battles continue their ground, walls and slopes to the screen edge with the scene's own tiles (or, if you prefer, a soft blur or black); menus and story
   scenes stay 4:3. Widescreen shape and pixel shape are selectable.
+- **Stretch to fill the screen** (off by default): no black bars, but everything looks wider. Meant for playing with
+  Widescreen off.
 - **Smooth motion** on 75/120/144/240 Hz and variable-refresh screens: in-between pictures with the map
   and characters moved part of the way, at sub-pixel steps, so walking and scrolling glide. Nothing is
   blended. Run-ahead cancels its one frame of lag.

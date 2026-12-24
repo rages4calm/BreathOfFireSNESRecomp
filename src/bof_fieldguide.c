@@ -492,6 +492,14 @@ static int attr_at(unsigned x, unsigned y, int world, int *metatile)
     return m < 0x800 ? g_ram[0x5500 + m] & 15 : 0;
 }
 
+int BofFgWalkable(unsigned x, unsigned y)
+{
+    int m;
+    const int a = attr_at(x, y, 0, &m), c = BofFgClass(g_ram[0x0C90], a);
+    if (a == 8 || a == 9) return 2;   /* leaves the area ($87:AAB0, $87:AB82) */
+    return c == kFgCell_Floor || c == kFgCell_Edge || c == kFgCell_Switch;
+}
+
 /* The field is on screen and the hero is walking it: not a battle, a menu command, a fade, Mode 7, a special
  * scene (kind 4), or a travel mode whose view is not traced ($7E:5030 bit 1). $0C8A is non-zero while a field
  * message box is open (2 for the length of the intro's lines, 0 once it closes). */

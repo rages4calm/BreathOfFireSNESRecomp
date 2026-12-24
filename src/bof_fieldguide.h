@@ -57,6 +57,8 @@ int  BofFgIslandOf(int chunk, uint8_t *mark /* kFgChunks bytes */);
 int  BofFgChunkIndex(unsigned x, unsigned y, int world);
 /* The cell class of an attribute nibble for a tileset kind. */
 int  BofFgClass(int kind, int attr);
+/* The hero may stand on sheet pixel (x, y) of the map on screen (not the world map); 2 = that cell leaves the area. */
+int  BofFgWalkable(unsigned x, unsigned y);
 
 /* ---- the game's tables, read from the player's ROM ------------------------- */
 
