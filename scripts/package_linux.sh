@@ -24,7 +24,7 @@ rm -rf "$STAGE"; mkdir -p "$STAGE/mods/preloaded/packages" "$STAGE/docs"
 echo "== game"
 "${STRIP:-llvm-strip}" --strip-all -o "$STAGE/BreathOfFireSNESRecomp" "$BUILD/BreathOfFireSNESRecomp"
 cp "$BUILD/libSDL3.so.0" "$STAGE/"
-cp -r "$BUILD/assets" "$STAGE/assets"
+mkdir -p "$STAGE/assets"; cp -r "$BUILD/assets/shaders" "$STAGE/assets/"   # only these: an old build folder can hold other things
 rm -rf "$STAGE"/assets/shaders/*.slangp "$STAGE/assets/shaders/slang-shaders"
 cp "$BUILD/mods/preloaded/state.toml" "$STAGE/mods/preloaded/" 2>/dev/null || true
 cp "$DEFAULT_CONFIG" "$STAGE/config.default.ini"

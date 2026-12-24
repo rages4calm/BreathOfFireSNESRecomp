@@ -33,7 +33,7 @@ cp "$EXE" "$STAGE/"
 # The Companion's controller page loads SDL3.dll from the game folder (CMakeLists.txt, "SDL3.dll for the launcher").
 [ -f "$BUILD/SDL3.dll" ] || { echo "no $BUILD/SDL3.dll: the launcher would list no controllers; rebuild the game" >&2; exit 1; }
 cp "$BUILD/SDL3.dll" "$STAGE/"
-cp -r "$BUILD/assets" "$STAGE/assets"
+mkdir -p "$STAGE/assets"; cp -r "$BUILD/assets/shaders" "$STAGE/assets/"   # only these: an old build folder can hold other things
 mkdir -p "$STAGE/mods/preloaded/packages"
 cp "$BUILD/mods/preloaded/state.toml" "$STAGE/mods/preloaded/" 2>/dev/null || true
 if [ -f "$BUILD/librashader.dll" ]; then cp "$BUILD/librashader.dll" "$STAGE/"; else echo "   (no librashader.dll: slang shaders left out)"; rm -f "$STAGE"/assets/shaders/*.slangp; rm -rf "$STAGE/assets/shaders/slang-shaders"; fi
