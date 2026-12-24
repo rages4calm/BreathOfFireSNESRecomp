@@ -30,7 +30,7 @@ UTF-8 text, one page of dialogue per line, three columns with a **tab** between 
 | 2 | The original English. The game compares it with its own text, so a wrong address is noticed. May be left out, together with its tab. |
 | 3 | The translation. |
 
-- `\n` starts a new line. A page has three lines at most.
+- `\n` starts a new line. A page has three lines at most. All lines start at the same place.
 - `[05]` switches the colour for names on, and off again. Other codes, such as `[08][66]` for a Yes/No choice, are the
   game's own business and are ignored.
 - Two or more spaces in a row start a new piece, which goes where the matching piece of the English line is. This keeps
@@ -44,7 +44,7 @@ A line that cannot be used stays English, and the game's log says which line and
 
 - Menus, battle text, item names, shops and name entry stay English.
 - Pages where the game fills in a name or a number are left out for now.
-- Long lines are cut off at the window's edge; they are not wrapped.
+- Long lines are cut off at the window's edge; they are not wrapped. At size 12, 16 Chinese characters fit on a line.
 - Pictures you save with the game's own screenshot key, and problem reports, may show the window empty.
 - A save state made while a translated page is on the screen shows an empty window when it is loaded with the pack off,
   until the next page.

@@ -58,6 +58,7 @@ extern Snes *g_snes;
 
 enum { kMaxPacks = 24, kMaxLines = 3, kMaxSegments = 4, kMaxPageBytes = 512, kMaxFile = 8 << 20, kMaxFont = 64 << 20 };
 enum { kBlank = 0x003, kFlipH = 0x4000, kFlipV = 0x8000 };
+enum { kWindowCells = 26 };                           /* between the frames of the dialogue window */
 enum { kMaskW = 480, kMaskH = 2 * 16 * kMaxLines };   /* canvas pixels: twice the picture's */
 
 typedef struct Page {
@@ -195,7 +196,9 @@ static uint8_t s_coloured[1024];
 static int s_letters;
 static const Page *s_laid;
 
-static void lay_out(const Page *p)
+/* `margin`: where line 1 starts. The game indents the lines after it by one cell (BofTextPackDraw), which looks uneven in
+ * Chinese, so line 1 gets the same. Returns the width of line 1. */
+static float lay_out_at(const Page *p, float margin)
 {
     s_laid = p;
     s_letters = 0;
@@ -207,7 +210,7 @@ static void lay_out(const Page *p)
     /* the letters' box in the middle of the line's 32 canvas pixels, on whole pixels of the game */
     const int base = 2 * (int)((32.0f - (float)(ascent - descent) * scale) / 4.0f + (float)ascent * scale / 2.0f + 0.5f);
     int line = 0, piece = 0, spaces = 2, coloured = 0, missing = 0;
-    float x = 0;
+    float x = 0, first = 0;
     const char *t = p->text;
     for (uint32_t c; (c = snes_ovl_next_codepoint(&t)) != 0;) {
         if (c == '\n') { if (++line >= kMaxLines) break; x = 0; piece = 0; spaces = 2; continue; }
@@ -215,6 +218,7 @@ static void lay_out(const Page *p)
         if (c == ' ' || c == 0x3000) { x += c == ' ' ? 16.0f : (float)em; spaces += c == ' ' ? 1 : 2; continue; }
         if (spaces >= 2 && piece < kMaxSegments) {               /* a new piece starts where the English one does */
             if (p->column[line][piece] || !piece) x = 16.0f * p->column[line][piece];
+            if (!line && !piece && x < margin) x = margin;      /* later pieces stay: the cursor of a choice is there */
             piece++;
         }
         spaces = 0;
@@ -237,9 +241,16 @@ static void lay_out(const Page *p)
         }
         if (s_letters < (int)sizeof s_coloured) s_coloured[s_letters++] = (uint8_t)coloured;
         x += (float)advance * scale;
+        if (!line) first = x;
     }
     if (missing) fprintf(stderr, "[textpack] the font has no picture for %d letter%s of page $%02X:%04X\n", missing, missing == 1 ? "" : "s",
                          (unsigned)(p->start >> 15), (unsigned)(p->start & 0x7FFF) | 0x8000u);
+    return first;
+}
+
+static void lay_out(const Page *p)
+{
+    if (lay_out_at(p, 16) > 16 * kWindowCells) lay_out_at(p, 0);   /* line 1 only fits from the frame on */
 }
 
 static uint16_t map_entry(int col, int row) { return g_ppu->vram[(PPU_bgTilemapAdr(g_ppu, 2) + (unsigned)(row << 5) + (unsigned)col) & 0x7FFF]; }
