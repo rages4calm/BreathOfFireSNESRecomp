@@ -66,6 +66,7 @@
 #include "bof_progress.h"
 #include "bof_touch.h"
 #include "bof_battlespeed.h"
+#include "bof_report.h"
 #include "achievements/snes_ra.h"
 #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
 
@@ -233,6 +234,12 @@ static void BofOnStateLoaded(int source)
     BofLangAfterStateLoad();
 }
 
+/* The author's public contact, as in README.md. A report holds a save state: by private message, not on a public page. */
+static const SnesProblemReportTitle kProblemReport = {
+    .send_to = "chrono.trigger on Discord, in a private message",
+    .extra   = BofReportExtra,
+};
+
 static const SnesDesktopHostGame kGameHost = {
     .display_name        = "Breath of Fire",
     .window_title        = "Breath of Fire",
@@ -299,6 +306,7 @@ static const SnesDesktopHostGame kGameHost = {
     .motion_capture      = BofMotionCapture,
     .present_scale       = BofMotionPresentScale,
     .draw_frame_scaled   = BofMotionDrawFrameScaled,
+    .problem_report      = &kProblemReport,   /* src/bof_report.c */
 };
 
 #ifndef __ANDROID__

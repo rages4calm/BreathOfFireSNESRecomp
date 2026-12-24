@@ -764,6 +764,19 @@ try
             && adapter.Definition.Options.All(option => option.Id != GameAdapter.DataId), "without recompdata nothing changes and no choice is shown");
     }
 
+    // ---- Report a problem (snesrecomp docs/PROBLEM_REPORTS.md): the switch and the key, on and F9 in a config.ini that has neither
+    {
+        var (reports, reportIni) = KeyGame("reports", "[General]\nAutosave = 0\n\n[KeyMap]\nRewind = F8\nKeyMapVersion = 2\n");
+        var was = reports.ReadSettings(profile);
+        Check(was.Values["game.problem_reports"].GetBoolean() && was.Values["key.report"].GetString() == "F9", "problem reports: on, with F9, by default");
+        var next = was.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
+        next["game.problem_reports"] = OptionValue.From(false);
+        next["key.report"] = OptionValue.From("F10");
+        reports.ApplySettings(profile, next, was.Revision);
+        var text = File.ReadAllText(reportIni).Replace(" ", "");
+        Check(text.Contains("ProblemReports=0") && text.Contains("ReportProblem=F10") && text.Contains("Rewind=F8"), "problem reports: both are written where the game reads them: " + text);
+    }
+
     // ---- UI sounds from the ROM: the game folder's stand-in exe cannot make them, so none, and a stamp stops retries
     if (haveRom)
     {

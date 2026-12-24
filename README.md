@@ -100,6 +100,7 @@ layout.
 | | | | Window size | Ctrl+Up / Ctrl+Down |
 | | | | Volume | Keypad + / Keypad - |
 | | | | Screenshot | Print Screen |
+| | | | Report a problem | F9 |
 | | | | Show speed | F |
 | | | | Reset | Ctrl+R |
 
@@ -357,7 +358,13 @@ build, so [reports](https://github.com/rages4calm/BreathOfFireSNESRecomp/issues)
 are Capcom's originals, read from your own ROM.
 
 **Where do I report a bug or ask something?** [Open an issue](https://github.com/rages4calm/BreathOfFireSNESRecomp/issues),
-or find us on Discord (below). Your save (`saves/`) and the `diagnostics` folder help a lot.
+or find us on Discord (below).
+
+**Something went wrong while I was playing. How do I show you?** Press **F9**, or open the in-game settings and choose
+**Report a problem**. Write or pick what is wrong and save. You get one zip in the `reports` folder, with a picture, a
+save state and the last seconds of play, so we can see the same thing. It never holds your ROM, and account names,
+passwords and folders are left out. The game sends nothing: send the file to **chrono.trigger** on Discord in a
+private message, and please don't attach it to a public issue.
 
 ## ROM identity
 

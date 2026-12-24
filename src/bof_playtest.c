@@ -22,8 +22,7 @@
  *              (files, where, the note, what to do), also on the clipboard.
  *   session    diagnostics/session-<t>.txt: a header (build: exe size, date
  *              and MD5; run button; the start SRAM; config.ini), then one
- *              line per map change (frame, map id $0E88, x $0E89, y $0E8A,
- *              facing $0E8B), every mark, resume and checkpoint.
+ *              line per map change (frame, map id $0C8E, x $0C94, y $0C96), every mark, resume and checkpoint.
  *   start SRAM diagnostics/start-<t>.srm: saves/save.srm as it was at launch,
  *              which a power-on replay of the session starts from.
  *   gaps       diagnostics/gaps-<t>.txt: every opcode the interpreter ran,

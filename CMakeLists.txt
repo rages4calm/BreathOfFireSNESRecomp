@@ -63,6 +63,7 @@ target_sources(BreathOfFireSNESRecomp PRIVATE
     src/bof_lang.c
     src/bof_music.c
     src/bof_battlespeed.c
+    src/bof_report.c
     src/bof_text.c
     src/bof_run.c
     src/bof_teleport.c
