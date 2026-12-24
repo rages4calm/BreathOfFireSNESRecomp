@@ -939,14 +939,15 @@ static void glyph_window(const Canvas *cv, const Ppu *ppu, const Win *w, int x1,
 
 /* ---------------------------------------------------------------- the frame */
 
-enum { kStateOther, kStateBar, kStateActs, kStateEnemy, kStateAlly };
+enum { kStateOther, kStateBar, kStateActs, kStateEnemy, kStateAlly, kStateMember };
 
 static int battle_state(void)
 {
     const uint8_t *r = g_ram;
-    if (r[0x0F01] == 0x08) return kStateBar;
+    if (r[0x0F01] == 0x08) return r[0x0F02] == 0x04 ? kStateOther : kStateBar;   /* 4: cancel is closing the bar */
     if (r[0x0F01] == 0x0C && r[0x0F0C] == 0x04) return kStateActs;
     if (r[0x0F01] == 0x12 && r[0x0F0C] == 0x00 && r[0x0F06] == 0x06) return kStateEnemy;
+    if (r[0x0F01] == 0x0C && (r[0x0F04] == 4 || (r[0x0F04] == 5 && r[0x0F02] == 0))) return kStateMember;   /* ORDR, SWAP: whom */
     if (r[0x0F01] == 0x18 && r[0x0F02] == 0x06) return kStateAlly;
     return kStateOther;
 }
@@ -958,13 +959,17 @@ static int battle_state(void)
  * member ($0A), and the windows closing once every command is in ($1E while $0F02 is 0 or 2, before any action
  * plays). Those frames belong to the GBA screens on either side of them, so they are drawn the same way: the strip
  * holds only the panels, and only a window that reaches above the strip (a list, a description) shows.
+ * Cancel on the bar closes it ($08 with $0F02 = 4) and the game then waits in $02 for confirm, as it does after a
+ * round: the box goes away with the bar, or it would look open and dead (issue 13). STAT, ORDR and SWAP are $0C too,
+ * with the bar's cursor ($0F04) on 3-5; they are screens of their own, so the game's windows show.
  * A sub-menu that is up ($12: the item icons, a list, a spell's target) and everything after the commands keep the
  * game's own windows in the GBA style, as before. */
 static int command_transition(void)
 {
     const uint8_t *r = g_ram;
     switch (r[0x0F01]) {
-    case 0x02: case 0x04: case 0x06: case 0x0A: case 0x0C: case 0x0E: case 0x10: case 0x14: case 0x26: return 1;
+    case 0x08: case 0x02: case 0x04: case 0x06: case 0x0A: case 0x0E: case 0x10: case 0x14: case 0x26: return 1;
+    case 0x0C: return r[0x0F04] < 3 || (r[0x0F04] == 5 && r[0x0F02] == 0x02);   /* SWAP: its list opening */
     case 0x1E: return r[0x0F02] <= 0x02;
     default: return 0;
     }
@@ -1009,7 +1014,7 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
     const int state = battle_state();
     const int transition = state == kStateOther && command_transition();
     if (state == kStateBar || state == kStateActs) s_hold = state;
-    else if (!transition) s_hold = -1;
+    else if (!transition || g_ram[0x0F01] == 0x02 || g_ram[0x0F01] == 0x08) s_hold = -1;
     const int panel_y = box_r >= 0 ? 8 * (box_r - 2) - 1 - s_vs + 2 : kPanelY;
     int drew = 0;
     if (state != kStateOther || transition) {
@@ -1030,7 +1035,7 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
         if (state == kStateBar || state == kStateActs || (transition && s_hold >= 0)) {
             draw_header(&cv, ppu, 0x1000u + (unsigned)m * 0xA0u);
             draw_command(&cv, (transition ? s_hold : state) == kStateActs);
-        } else if (state == kStateEnemy) {
+        } else if (state == kStateEnemy || state == kStateMember) {
             /* the target's name, from the game's own target window (the lowest one in the strip) */
             const Win *best = NULL;
             for (int i = 0; i < s_nwins; i++)
