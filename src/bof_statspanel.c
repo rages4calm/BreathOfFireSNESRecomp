@@ -43,32 +43,35 @@ static void enemy_name(int id, char *out, size_t cap)
 
 static void right(int x, int y, const char *s, uint32_t col) { snes_ovl_draw_text(s_px, kW, kH, x - 16 * (int)strlen(s), y, s, col, 2); }
 
+enum { kRows = 13 };
 static void value(int row, BofStatScope scope, char *out, size_t cap)
 {
-    switch (row) {
-    case 1: snprintf(out, cap, "%u/%u/%u", BofStatsGet(scope, kBofStat_Won), BofStatsGet(scope, kBofStat_Fled), BofStatsGet(scope, kBofStat_Wiped)); return;
-    case 10: BofStatsFormatTime(BofStatsGet(scope, kBofStat_Frames), out, cap); return;
-    default: break;
-    }
-    static const BofStatId kIds[] = { kBofStat_Battles, 0, kBofStat_Enemies, kBofStat_BiggestHit, kBofStat_BiggestTaken,
-                                      kBofStat_Kos, kBofStat_Fish, kBofStat_Steps, kBofStat_Gold, kBofStat_Exp };
-    snprintf(out, cap, "%u", BofStatsGet(scope, kIds[row]));
+    static const BofStatId kIds[kRows] = { kBofStat_Battles, kBofStat_Won, kBofStat_Fled, kBofStat_Wiped, kBofStat_Enemies,
+                                           kBofStat_BiggestHit, kBofStat_BiggestTaken, kBofStat_Kos, kBofStat_Fish,
+                                           kBofStat_Steps, kBofStat_Gold, kBofStat_Exp, kBofStat_Frames };
+    const uint32_t v = BofStatsGet(scope, kIds[row]);
+    /* Seven letters fit a column. */
+    if (kIds[row] == kBofStat_Frames) {
+        const uint32_t minutes = (uint32_t)(v / 60.0988 / 60);
+        snprintf(out, cap, "%uH%02uM", minutes / 60, minutes % 60);
+    } else if (v > 9999999) snprintf(out, cap, "%uK", v / 1000);
+    else snprintf(out, cap, "%u", v);
 }
 
 static void render(void)
 {
-    static const char *const kLabels[] = { "BATTLES", "WON/FLED/LOST", "ENEMIES", "BIGGEST HIT", "BIGGEST TAKEN",
-                                           "KNOCK-OUTS", "FISH CAUGHT", "STEPS", "GOLD WON", "EXP WON", "PLAY TIME" };
+    static const char *const kLabels[kRows] = { "BATTLES", " WON", " FLED", " LOST", "ENEMIES", "BIGGEST HIT", "BIGGEST TAKEN",
+                                                "KNOCK-OUTS", "FISH CAUGHT", "STEPS", "GOLD WON", "EXP WON", "PLAY TIME" };
     const uint32_t bg = 0xF0101828u, edge = 0xFFC8D0E0u, white = 0xFFFFFFFFu, dim = 0xFF98A0B0u, gold = 0xFFFFD24Du;
     snes_ovl_fill_rect(s_px, kW, kH, 0, 0, kW, kH, bg);
     snes_ovl_stroke_rect(s_px, kW, kH, 8, 8, kW - 16, kH - 16, edge);
     snes_ovl_draw_text(s_px, kW, kH, 24, 22, "LIFETIME STATS", gold, 2);
     const int in_game = BofStatsInGame();
-    right(372, 56, in_game ? "THIS SAVE" : "-", dim);
-    right(496, 56, "ALL", dim);
+    right(372, 50, in_game ? "THIS SAVE" : "-", dim);
+    right(496, 50, "ALL", dim);
     char a[32], b[32];
-    for (int r = 0; r < 11; r++) {
-        const int y = 80 + 22 * r;
+    for (int r = 0; r < kRows; r++) {
+        const int y = 70 + 20 * r;
         snes_ovl_draw_text(s_px, kW, kH, 24, y, kLabels[r], white, 2);
         value(r, kBofScope_Global, b, sizeof b);
         if (in_game) { value(r, kBofScope_Save, a, sizeof a); right(372, y, a, white); }
