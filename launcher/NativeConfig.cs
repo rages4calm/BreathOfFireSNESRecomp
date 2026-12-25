@@ -552,10 +552,10 @@ public static class NativeConfig
         var (portraits, portraitsRevision) = FirstWord(gameFolder, PortraitsFile);
         values[PortraitsId] = OptionValue.From(portraits == "gba" ? "gba" : "snes");
         revision += "+" + gbaRomRevision + "+" + battleUiRevision + "+" + gbaColorsRevision + "+" + portraitsRevision;
-        var (pack, packRevision) = FirstWord(gameFolder, PalettePackFile);
+        var (pack, packRevision) = PackName(gameFolder, PalettePackFile);
         values[PalettePackId] = OptionValue.From(pack is not null && PaletteFiles(gameFolder).FirstOrDefault(name => name.Equals(pack, StringComparison.OrdinalIgnoreCase)) is { } known ? known : "off");
         revision += "+" + packRevision;
-        var (textPack, textPackRevision) = FirstWord(gameFolder, TextPackFile);
+        var (textPack, textPackRevision) = PackName(gameFolder, TextPackFile);
         values[TextPackId] = OptionValue.From(textPack is not null && TextPackFiles(gameFolder).FirstOrDefault(name => name.Equals(textPack, StringComparison.OrdinalIgnoreCase)) is { } found ? found : "off");
         revision += "+" + textPackRevision;
         var (rando, randoRevision) = new NativeFileStore(Path.Combine(gameFolder, RandomizerFile)).ReadIni();
@@ -716,7 +716,7 @@ public static class NativeConfig
     {
         var store = new NativeFileStore(Path.Combine(gameFolder, file));
         var (bytes, revision) = store.Read();
-        return new(store.FilePath, bytes, revision, Encoding.ASCII.GetBytes(word + "\n"));
+        return new(store.FilePath, bytes, revision, new UTF8Encoding(false).GetBytes(word + "\n"));
     }
 
     /// <summary>The first line of a UTF-8 file, trimmed of spaces and quotes (a path).</summary>
@@ -730,6 +730,13 @@ public static class NativeConfig
         if (bytes is null) return (null, revision);
         var word = Encoding.UTF8.GetString(bytes).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return (word, revision);
+    }
+
+    /// <summary>The pack named in a file the game reads as a whole line: a file name, so it can hold spaces.</summary>
+    private static (string? Name, string Revision) PackName(string gameFolder, string file)
+    {
+        var (bytes, revision) = new NativeFileStore(Path.Combine(gameFolder, file)).Read();
+        return (bytes is null ? null : FirstLine(bytes), revision);
     }
 
     private static JsonElement? Parse(OptionDefinition option, string text)
