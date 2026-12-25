@@ -74,7 +74,9 @@ static void apply(void)
     char dir[MAX_PATH];
     if (GetTempPathA(sizeof dir, dir)) snprintf(tmp, sizeof tmp, "%sbof-padmap-%lu.ini", dir, (unsigned long)GetCurrentProcessId());
 #else
-    snprintf(tmp, sizeof tmp, "/tmp/bof-padmap-%d.ini", (int)getpid());
+    char leaf[48];
+    snprintf(leaf, sizeof leaf, "bof-padmap-%d.tmp", (int)getpid());   /* the data folder: an Android app has no /tmp */
+    if (!snesrecomp_exe_dir_path(leaf, tmp, sizeof tmp)) tmp[0] = 0;
 #endif
     FILE *out = tmp[0] ? fopen(tmp, "w") : NULL;
     if (!out) { ConfigReloadGamepadMap(config); return; }
