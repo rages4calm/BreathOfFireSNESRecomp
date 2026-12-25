@@ -42,6 +42,7 @@
 #include "bof_ap.h"
 #include "bof_ap_net.h"
 #include "bof_defx.h"
+#include "bof_gamedata.h"
 #include "bof_rando_gen.h"
 #include "bof_stats.h"
 #include "bof_hud.h"
@@ -608,8 +609,7 @@ static int player_has_control(void)
 
 static int bag_last_slot(void)
 {
-    if ((g_ram[0x5480] & 1) || snes_mod_hook_is_armed(0x80DBDAu)) return 0x3E;   /* event flag 0, or Full bag */
-    return 0x2F;
+    return BofGameDataBagSlots() == 64 ? 0x3E : 0x2F;   /* $80:DBD4's own answer */
 }
 
 /* 1 when given, 0 when the bag is full. */
