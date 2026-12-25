@@ -206,7 +206,7 @@ static uint32_t BofTitleInputs(uint32_t human)
 {
     BofDefxVirtualPadTest();
     /* The action buttons the host's poll skipped (src/bof_defx.c): returned, so they are recorded like its own. */
-    const uint32_t skipped = SnesInputPackSeat((uint16_t)BofDefxActionsHostSkips(), 0);
+    const uint32_t skipped = SnesInputPackSeat((uint16_t)BofDefxActionsHostSkips(), 0) | BofDefxOnePlayerPads(human);
     human |= skipped;
     BofFieldGuideTitleInputs(human);
     BofDefxRotateInputs(human);

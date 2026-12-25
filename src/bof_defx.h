@@ -34,6 +34,8 @@ void BofDefxRotateInputs(uint32_t human);
 /* Title-action presses (bits $1000 << i) the host's poll leaves out: pad bindings while SourceP1 is the keyboard, keys
  * while it is the pad. Joined into the recorded input word by the title_inputs hook. */
 uint32_t BofDefxActionsHostSkips(void);
+/* One player: a gamepad is seated before other devices, and a second gamepad plays too (issue 16). */
+uint32_t BofDefxOnePlayerPads(uint32_t human);
 void BofDefxVirtualPadTest(void);   /* BOF_VPAD_AT tests */
 /* After config.ini is read: the rotate buttons' defaults (R3/E, L3/Q) where config.ini names none. */
 void BofDefxAfterConfig(void);
