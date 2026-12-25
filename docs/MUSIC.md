@@ -120,6 +120,8 @@ a pack is in use:
   `$F3`/`$F4` pause and resume, `$F5`/`$F6` fade.
 - `$00:8463` runs once a frame and steps a fade. Fade length was measured on
   the sound chip: rate `$0100` takes about 215 frames.
+- A save state holds the track and its place. A rewind goes back to the track
+  that played at that moment.
 
 Checked with a fake pack of silent tracks (never a real one): the full test
 route passes, with track starts, stops, missing-track fallbacks and fades
