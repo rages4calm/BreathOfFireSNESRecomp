@@ -364,37 +364,9 @@ uint32_t BofDefxActionsHostSkips(void)
     return actions;
 }
 
-/* One player, so any controller plays the game (issue 16). The host seats devices in the order the system lists them, and
- * Linux also lists some keyboards, mice and dongles as joysticks: one of those became player 1, and the controller player 2,
- * which the game never reads. Once a gamepad is there, the host is told, through its own device events, that such a device
- * left and that the gamepad arrived, so the gamepad gets the free first seat, with the menus and the shortcuts. */
-static void gamepad_first(void)
-{
-    int pads = 0, sticks = 0, others = 0;
-    SDL_JoystickID *pad = SDL_GetGamepads(&pads), *stick = pads > 0 ? SDL_GetJoysticks(&sticks) : NULL;
-    for (int i = 0; stick && i < sticks; i++) {
-        if (SDL_IsGamepad(stick[i]) || !SDL_GetJoystickFromID(stick[i])) continue;   /* a gamepad, or not opened by the host */
-        SDL_Event e = { .jdevice = { .type = SDL_EVENT_JOYSTICK_REMOVED, .which = stick[i] } };
-        if (SDL_PushEvent(&e)) others++;
-        fprintf(stderr, "[pads] '%s' is not a gamepad and one is connected: not used\n", SDL_GetJoystickNameForID(stick[i]));
-    }
-    if (others) {
-        SDL_Gamepad *g = SDL_GetGamepadFromID(pad[0]);
-        if (g) SDL_SetGamepadPlayerIndex(g, 0);   /* the seat the host tries first */
-        SDL_Event e = { .gdevice = { .type = SDL_EVENT_GAMEPAD_REMOVED, .which = pad[0] } };
-        SDL_PushEvent(&e);
-        e.gdevice.type = SDL_EVENT_GAMEPAD_ADDED;
-        SDL_PushEvent(&e);
-    }
-    SDL_free(stick);
-    SDL_free(pad);
-}
-
 /* The second gamepad's buttons, for player 1. Only with two gamepads: another device's resting stick could hold a direction. */
 uint32_t BofDefxOnePlayerPads(uint32_t human)
 {
-    static unsigned calls;
-    if (calls++ % 30 == 0) gamepad_first();
     const uint16_t second = SnesInputSeat(human, 1) & 0x0FFF;
     if (!second) return 0;
     int n = 0, open = 0;
