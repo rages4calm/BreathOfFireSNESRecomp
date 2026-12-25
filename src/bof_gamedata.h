@@ -15,5 +15,7 @@ uint32 BofDebugStart(CpuState *cpu, uint32 pc24);
 void BofGameDataBeforeFrame(void);
 /* Total EXP character ch (0..7) needs for level+1 ($8B:C000, or Nina's smooth row when on); 0 at Lv 99. */
 uint32_t BofGameDataExpForNext(int ch, int level);
+/* How many bag slots the game uses now: 64 with event flag 0 (Ox joined) or Full bag on, else 48. */
+int BofGameDataBagSlots(void);
 
 #endif

@@ -170,7 +170,7 @@ enum { kBag = 0x5140 };
 static int s_sort_pending, s_sort_log;
 static int s_sort_at[8], s_sort_at_count, s_frames;
 
-static int bag_slots(void) { return ((g_ram[0x5480] & 1) || s_opt[kFullBag].value == 1) ? 64 : 48; }
+int BofGameDataBagSlots(void) { return ((g_ram[0x5480] & 1) || s_opt[kFullBag].value == 1) ? 64 : 48; }
 static uint16_t bag_word(int i) { return (uint16_t)(g_ram[kBag + 2 * i] | g_ram[kBag + 2 * i + 1] << 8); }
 static int word_count(uint16_t w) { return (w >> 8) & 0x0F; }
 /* $80:DAD8's merge test, minus its "same item" part: category 0, index below $20. */
@@ -230,7 +230,7 @@ static void sorted_bag(const uint16_t *in, uint16_t *out, int n)
 
 static int sort_bag(const char *why)
 {
-    const int n = bag_slots();
+    const int n = BofGameDataBagSlots();
     uint16_t out[64], in[64];
     for (int i = 0; i < n; i++) in[i] = bag_word(i);
     sorted_bag(in, out, n);
