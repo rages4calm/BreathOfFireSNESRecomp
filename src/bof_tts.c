@@ -99,7 +99,7 @@ static const LangGlyph kIt[] = {     /* Clomax v1.0, A and B (same font) */
     { 0x14, "\xC3\xB2" /* ò */ }, { 0x15, "\xC3\xB9" /* ù */ }, { 0x16, "\xC3\x88" /* È */ }, { 0x17, "..." },
     { 0x24, "\"" }, { 0x28, "\"" },
 };
-static const LangGlyph kFr[] = {     /* Terminus, pre-final: lower case, ligatures, accents, and '.' at ','s code */
+static const LangGlyph kFr[] = {     /* Terminus, both versions: lower case, ligatures, accents, and '.' at ','s code */
     { 0x42, "a" }, { 0x44, "e" }, { 0x4B, "\xC3\xA7" /* ç */ }, { 0x4D, "m" }, { 0x4E, "n" }, { 0x4F, "o" }, { 0x50, "p" },
     { 0x51, "q" }, { 0x52, "r" }, { 0x53, "s" }, { 0x54, "u" }, { 0x55, "v" }, { 0x56, "w" }, { 0x57, "c" }, { 0x58, "x" },
     { 0x59, "g" },

@@ -24,7 +24,7 @@ already has: nothing translated ships with this project.
 | `en` | English | the game itself | none |
 | `pt-BR` | Portuguese (Brazil) | Hexagon Traducoes, v1.1 | `BoFBR1.1.ips`, `Breath of Fire (U) [!] [I-BR T-Varios G-Hexagon V-1.1 P-100% A-2001].ips` or `Breath of Fire (U) [T+Bra11_Hexagon].ips` |
 | `es` | Spanish | Vegetal Translations, v1.3 | `vegbof.ips` |
-| `fr` | French | Terminus Traduction, pre-final | `BofFr.ips` |
+| `fr` | French | Terminus Traduction, final version (2013) or pre-final (2007) | `BofFr.ips` |
 | `it` | Italian, everything translated | Clomax, v1.0 A | `Breath of Fire (U) [!] - A.ips` |
 | `it-b` | Italian, item/spell/enemy names in English | Clomax, v1.0 B | `Breath of Fire (U) [!] - B.ips` |
 | `en-definitive` | English, rewritten | the script of Breath of Fire Definitive Edition 4.1 | `Breath of Fire Definitive Edition 4.1.ips` |
