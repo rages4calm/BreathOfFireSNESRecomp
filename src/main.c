@@ -230,6 +230,7 @@ static void BofAfterConfig(void)
 static void BofOnStateLoaded(int source)
 {
     BatteryAfterStateLoad(source);   /* first: the others look at the battery save */
+    BofMusicOnStateLoaded(source);
     BofStatsOnStateLoaded(source);
     BofFieldGuideOnStateLoaded(source);
     BofDefxNamesAfterStateLoad();

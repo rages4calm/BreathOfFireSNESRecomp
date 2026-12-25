@@ -60,6 +60,10 @@ static int s_found, s_armed, s_original;
 static unsigned s_track;           /* song whose track is selected; 0 = none */
 static double s_volume = 255, s_target = 255, s_step;
 static int s_last_command_key = -1;
+/* Which track played from which frame on (0 = none). Rewind snapshots leave the MSU-1 out; this is how a rewind finds
+ * the track of the moment it goes back to. */
+static struct { int frame; unsigned track; } s_past[32];
+static int s_past_count;
 static char s_status[160] = "No music pack";
 static int s_sound_log;            /* BOF_SOUND_LOG=1 (tests): every song start and chip command, pack or not */
 static int s_log;                  /* BOF_MUSIC_LOG=1: one stderr line per track start, stop and fade */
@@ -76,12 +80,33 @@ static void set_volume(double v)
     chip(0x2006, (uint8_t)(s_volume + 0.5));
 }
 
+static void note_track(unsigned track)
+{
+    enum { kPast = (int)(sizeof s_past / sizeof *s_past) };
+    if (s_past_count == kPast) memmove(s_past, s_past + 1, sizeof *s_past * (size_t)--s_past_count);
+    s_past[s_past_count].frame = snes_frame_counter;
+    s_past[s_past_count++].track = track;
+}
+
 static void stop_track(void)
 {
     if (!s_track) return;
     MLOG("stop track %u", s_track);
     chip(0x2007, 0x00);
     s_track = 0;
+    note_track(0);
+}
+
+static void start_track(unsigned song)
+{
+    s_target = s_volume = 255; s_step = 0;
+    chip(0x2006, 0xFF);
+    chip(0x2004, (uint8_t)song);
+    chip(0x2005, 0);
+    chip(0x2007, is_jingle(song) ? 0x01 : 0x03);
+    s_track = song;
+    note_track(song);
+    MLOG("song $%02X from track %u%s", song, song, is_jingle(song) ? " (once)" : "");
 }
 
 uint32 BofMusicStart(CpuState *cpu, uint32 pc24)
@@ -96,13 +121,7 @@ uint32 BofMusicStart(CpuState *cpu, uint32 pc24)
     if (song <= kLastSong && s_present[song]) {
         cpu->A = (uint16)((cpu->A & 0xFF00) | kSilence);
         if (RtlSpeculativeFrame()) return 0;
-        s_target = s_volume = 255; s_step = 0;
-        chip(0x2006, 0xFF);
-        chip(0x2004, (uint8_t)song);
-        chip(0x2005, 0);
-        chip(0x2007, is_jingle(song) ? 0x01 : 0x03);
-        s_track = song;
-        MLOG("song $%02X from track %u%s", song, song, is_jingle(song) ? " (once)" : "");
+        start_track(song);
     } else if (!RtlSpeculativeFrame()) {
         if (s_track) MLOG("song $%02X has no track: the original plays", song);
         stop_track();
@@ -143,6 +162,7 @@ uint32 BofMusicCommand(CpuState *cpu, uint32 pc24)
         if (frames < 1) frames = 1;
         s_target = cmd == 0xF6 ? 0 : 255;
         s_step = 255 / frames;
+        note_track(cmd == 0xF6 ? 0 : s_track);
         MLOG("fade %s over %.0f frames (rate $%04X)", cmd == 0xF6 ? "out" : "in", frames, rate);
         break;
     }
@@ -163,6 +183,30 @@ uint32 BofMusicTick(CpuState *cpu, uint32 pc24)
         if (s_target == 0) stop_track();                      /* faded out: the chip's song has stopped too */
     }
     return 0;
+}
+
+/* After a save state or a rewind: the track, and what this file knows of it, belong to the moment that was loaded. */
+void BofMusicOnStateLoaded(int source)
+{
+    if (!s_found || s_original) return;
+    s_last_command_key = -1;
+    if (source == kRtlStateLoadRewind) {
+        while (s_past_count && s_past[s_past_count - 1].frame > snes_frame_counter) s_past_count--;
+        const unsigned track = s_past_count ? s_past[s_past_count - 1].track : 0;
+        if (!track) stop_track();
+        else if (track != s_track) start_track(track);
+        else { s_step = 0; set_volume(255); }
+        return;
+    }
+    /* The state brought the MSU-1's own playback along, or stopped it when it was made without a pack. */
+    uint8_t image[MSU1_PLAYBACK_STATE_SIZE];
+    msu1_capture_playback(image);
+    s_track = image[5] & 1 ? image[8] | (unsigned)image[9] << 8 : 0;
+    s_volume = s_target = image[6];
+    s_step = 0;
+    s_past_count = 0;
+    note_track(s_track);
+    MLOG("state loaded: track %u", s_track);
 }
 
 /* ---- choice: pack or original music ------------------------------------------------------------------- */
