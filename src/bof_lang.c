@@ -48,6 +48,11 @@
 
 typedef struct BofRange { uint32_t off, end; const char *why; } BofRange;
 
+static uint8_t *g_stock;            /* the USA ROM as read, before anything touched it */
+static size_t g_stock_size;
+
+enum { kScriptEnglish = 1, kScriptFrench = 2 };
+
 typedef struct BofLanguage {
     const char *code;          /* BOF_LANG / language.txt value */
     const char *name;          /* shown to the player */
@@ -62,7 +67,8 @@ typedef struct BofLanguage {
     /* Rebuild tables the translation moved through long addresses (not switchable operands) back where the
      * stock code reads them; NULL when none. `rom` is the loaded image, `image` the patched one. */
     void (*relocate)(uint8_t *rom, size_t rom_size, const uint8_t *image, size_t image_size);
-    int script;                /* the Definitive script: English letters and English saves; `install` copies its text */
+    int script;                /* one of the scripts built on War of the Goddess, below: kScriptEnglish shares the original's
+                                * saves and memory layout, kScriptFrench has its own */
 } BofLanguage;
 
 /* Immediate operands a translation may repoint, declared `mod_operand` in recomp/bank00/03/07.cfg so the
@@ -170,7 +176,9 @@ enum { kScriptIds = 0x700, kScriptTable = 0x180000,
        kLabelsFrom = 0x71200, kLabelsTo = 0x1A8000, kLabelsBytes = 0x1000,   /* $8E:9200 -> $B5:8000 */
        kLabelsEntry = 0x100000 };                                            /* $A0:8000, entry 0: address, length */
 
-static size_t install_script(uint8_t *rom, size_t rom_size, const uint8_t *image, size_t image_size)
+static size_t install_names_fr(uint8_t *rom, const uint8_t *image);
+
+static size_t install_script(uint8_t *rom, size_t rom_size, const uint8_t *image, size_t image_size, int kind)
 {
     size_t taken = 0;
     if (image_size < 0x200000 || rom_size < 0x200000) return 0;
@@ -182,6 +190,7 @@ static size_t install_script(uint8_t *rom, size_t rom_size, const uint8_t *image
         for (int k = 0; k < kScriptNames[t].count; ++k, taken += 8)
             memcpy(rom + kScriptNames[t].off + (size_t)(k * kScriptNames[t].stride),
                    image + kScriptNames[t].off + (size_t)(k * kScriptNames[t].stride), 8);
+    if (kind == kScriptFrench) return taken + install_names_fr(rom, image);
     /* The bags of money (items 0-7, "150GP"): Zenny in the script. */
     for (int k = 0; k < 8; ++k) {
         uint8_t *p = rom + 0x13F200 + 14 * k, d[4];
@@ -204,6 +213,121 @@ static size_t install_script(uint8_t *rom, size_t rom_size, const uint8_t *image
     return taken + kLabelsBytes;
 }
 
+static void put24(CpuState *cpu, uint16_t at, uint32_t v)
+{
+    for (int i = 0; i < 3; ++i) cpu->ram[(uint16_t)(at + i)] = (uint8_t)(v >> (8 * i));
+}
+
+/* ---- Bad Company's French War of the Goddess ---------------------------------------------------------------
+ *
+ * The same hack in French: the same message ids and table at $B0:8000, the messages up to $B5:E398. It also moved three
+ * things and added code to read them there. The tables go back to where the original reads them:
+ *   - the word list ($8C:B400) to $BF:8000, with plain addresses instead of offsets;
+ *   - the menu strings ($8B:8000) to $BF:F000. They are longer than the original's place, so they stay in $BF and the
+ *     routine that finds one ($80:BD9D) gets its bank from three operands;
+ *   - the first 8 letters of item, gear and enemy names (the rest of each record is the game's) to $8D:8000, $8D:8800
+ *     and $8D:A000. Enemy names have 10 letters there; BofScriptEnemyName below shows them, in the wider window.
+ * Its font is laid out anew, so the few places that draw a letter by its tile number get the new one.
+ * The letter grid for a hero's name stays the original's: the French one needs the patch's cursor code. */
+enum { kFrWords = 0x1F8000, kFrWordsEnd = 0x1F8AB9, kFrMenu = 0x1FF000, kFrMenuEnd = 0x1FFE15, kFrMenuCount = 94,
+       kFrNames = 0x68000, kFrLabelsTo = 0x1F8000,   /* the button labels go where the word list was */
+       kFrGrid = 41, kGridAt = 0x583A9, kGridBytes = 0xDB,
+       kFrEnemies = 0x6A000, kFrEnemyCount = 128, kFrEnemyLetters = 10 };
+static const struct { uint32_t pc24; uint16_t value; } kFrOperands[] = {
+    { 0x80BD9D, 0xBF }, { 0x80BDB2, 0xBF }, { 0x80BDC8, 0xBF },          /* the menu strings' bank */
+    { 0x8BEC28, 0x04C8 }, { 0x8BEC34, 0x04C8 },                          /* an attack's window: the name two letters further left, */
+    { 0x83C207, 0x0548 }, { 0x83C20A, 0x0011 }, { 0x83C2C3, 0x0548 },    /* and the game's HP bar under it */
+    { 0x8389CB, 0x2011 }, { 0x8389D0, 0x2016 }, { 0x83B69D, 0x6E },      /* tile numbers of letters */
+    { 0x87F826, 0x203C }, { 0x87F82D, 0x203D },
+};
+static const uint32_t kFrHooks[] = { 0x80D687, 0x8389DE };
+
+static size_t install_names_fr(uint8_t *rom, const uint8_t *image)
+{
+    size_t taken = 0;
+    /* The word list: 256 addresses, then the words. */
+    for (int i = 0; i < 256; ++i) {
+        const uint16_t from = (uint16_t)(image[kFrWords + 2 * i] | image[kFrWords + 2 * i + 1] << 8);
+        const uint16_t v = (uint16_t)(from - 0x8200 + 0x8000 - 0xB400);
+        rom[kDictAt + 2 * i] = (uint8_t)v;
+        rom[kDictAt + 2 * i + 1] = (uint8_t)(v >> 8);
+    }
+    memcpy(rom + kWordsAt, image + kFrWords + kDictTable, kFrWordsEnd - kFrWords - kDictTable);
+    /* The menu strings, with their addresses where the original keeps them. */
+    memcpy(rom + 0x58000, image + kFrMenu, 2 * kFrMenuCount);
+    /* The original gives 0 and 1 (the status page) and 41 and 42 the same string. In the patch 1 and 42 are the next one
+     * along, because its code asks for 16 on the status page; the original's code still asks for 1. */
+    memcpy(rom + 0x58000 + 2 * 1, rom + 0x58000, 2);
+    memcpy(rom + 0x58000 + 2 * (kFrGrid + 1), rom + 0x58000 + 2 * kFrGrid, 2);
+    memcpy(rom + kFrMenu, image + kFrMenu, kFrMenuEnd - kFrMenu);
+    uint8_t grid[kGridBytes];
+    memcpy(grid, g_stock + kGridAt, sizeof grid);
+    static const uint8_t kWords[3][2][3] = {   /* FWD, BCK, End: Av. Rt. Fin, as the patch has them */
+        { { 0xC6, 0xD7, 0xC4 }, { 0xC1, 0x96, 0x3C } }, { { 0xC2, 0xC3, 0xCB }, { 0xD2, 0x94, 0x3C } },
+        { { 0xC5, 0x8E, 0x84 }, { 0xC6, 0x89, 0x8E } } };
+    for (int k = 0; k < 3; ++k)
+        for (size_t at = 0; at + 3 <= sizeof grid; ++at)
+            if (!memcmp(grid + at, kWords[k][0], 3)) { memcpy(grid + at, kWords[k][1], 3); break; }
+    memcpy(rom + kGridAt, grid, sizeof grid);   /* the letter under the cursor is read from here */
+    const uint16_t shown = (uint16_t)(image[kFrMenu + 2 * kFrGrid] | image[kFrMenu + 2 * kFrGrid + 1] << 8);
+    if (shown >= 0xF000 && shown + kGridBytes <= 0x10000) memcpy(rom + 0x1F0000 + shown, grid, sizeof grid);
+    /* Names. */
+    enum { kItems = 128, kGear = 238 };   /* what the shops sell is right behind the gear, at $A7:F0E0 */
+    for (int k = 0; k < kItems; ++k) memcpy(rom + 0x13F200 + 14 * k, image + kFrNames + 14 * k, 8);
+    for (int k = 0; k < kGear; ++k) memcpy(rom + 0x13E200 + 16 * k, image + kFrNames + 0x800 + 16 * k, 8);
+    for (int k = 0; k < kFrEnemyCount; ++k) memcpy(rom + 0x5A000 + 31 * k, image + kFrEnemies + kFrEnemyLetters * k, 8);
+    memcpy(rom + kFrEnemies, image + kFrEnemies, kFrEnemyLetters * kFrEnemyCount);
+    /* Some spell names still use the hack's two-letters-in-one cells, which this font no longer has. */
+    static const struct { uint8_t was[8], now[8]; } kFix[] = {
+        { { 0xD2, 0x85, 0xDE, 0xDF, 0xE0, 0xE1, 0xE2, 0x85 }, { 0xD2, 0x85, 0x8A, 0x95, 0x96, 0x85, 0x8E, 0x3C } },   /* Rejuven. */
+        { { 0xD2, 0x81, 0x67, 0x85, 0xC4, 0x85, 0x81, 0x84 }, { 0xD2, 0x81, 0x89, 0x93, 0xC4, 0x85, 0x81, 0x84 } },   /* RaisDead */
+        { { 0xD2, 0x85, 0x93, 0x95, 0x92, 0x92, 0xE3, 0xE4 }, { 0xD2, 0x85, 0x93, 0x95, 0x92, 0x92, 0x85, 0x83 } },   /* Resurrec */
+        { { 0xCC, 0x6B, 0x6C, 0x6D, 0xD0, 0x68, 0x69, 0x6A }, { 0xCC, 0x85, 0x85, 0x83, 0x88, 0xD0, 0x97, 0x92 } },   /* LeechPwr */
+        { { 0xC6, 0xDC, 0xDD, 0x82, 0x8C, 0x81, 0x93, 0x94 }, { 0xC6, 0x89, 0x92, 0x82, 0x8C, 0x81, 0x93, 0x94 } },   /* Firblast */
+        { { 0xCC, 0x89, 0x87, 0x88, 0x94, 0x8E, 0xE5, 0xE6 }, { 0xCC, 0x89, 0x87, 0x88, 0x94, 0x8E, 0x89, 0x8E } },   /* Lightnin */
+    };
+    for (int k = 0; k < 80; ++k)
+        for (size_t f = 0; f < sizeof kFix / sizeof kFix[0]; ++f)
+            if (!memcmp(rom + 0x5900C + 17 * k, kFix[f].was, 8)) { memcpy(rom + 0x5900C + 17 * k, kFix[f].now, 8); break; }
+    static const struct { uint32_t off, end; } kMore[] = {
+        { 0x08F33, 0x08F38 }, { 0x092E2, 0x092E3 }, { 0x092EC, 0x092ED },   /* the wider enemy window; two letters' tiles */
+        { 0x0FB60, 0x0FB90 },                                               /* gear kinds */
+        { 0x59996, 0x59A01 },                                               /* what happened to a hero, in battle */
+        { 0x124800, 0x124A41 }, { 0x126540, 0x126640 },                     /* the rest of the font */
+        { 0x5D31E, 0x5D329 },                                               /* the title's PRESS START */
+        { 0x14DFD8, 0x14E333 },                                             /* the credits */
+        { 0x1A1CA0, 0x1AE398 },                                             /* the rest of the messages */
+    };
+    for (size_t i = 0; i < sizeof kMore / sizeof kMore[0]; ++i) {
+        memcpy(rom + kMore[i].off, image + kMore[i].off, kMore[i].end - kMore[i].off);
+        taken += kMore[i].end - kMore[i].off;
+    }
+    static const uint8_t entry[5] = { 0x00, 0x80, 0xBF, 0x00, 0x10 };
+    memcpy(rom + kFrLabelsTo, image + kLabelsFrom, kLabelsBytes);
+    memcpy(rom + kLabelsEntry, entry, sizeof entry);
+    return taken + kLabelsBytes + (kFrMenuEnd - kFrMenu) + (kFrWordsEnd - kFrWords);
+}
+
+/* $80:D687, a name about to be drawn: $10-$12 its address, $03 its last letter, Y the fighter's record ($1280 on: the
+ * enemies, kind at +$0E). A full name of an enemy comes from the list of 10-letter ones. */
+uint32 BofScriptEnemyName(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    if (cpu->Y < 0x1280 || cpu->ram[0x0003] != 7) return 0;
+    const uint8_t kind = cpu->ram[(uint16_t)(cpu->Y + 0x0E)];
+    if (kind >= kFrEnemyCount) return 0;
+    put24(cpu, 0x0010, 0x8DA000u + kFrEnemyLetters * kind);
+    cpu->ram[0x0003] = kFrEnemyLetters - 1;
+    return 0;
+}
+/* $83:89DE: a letter's lower half is the next tile in the original's font, 16 further in this one. */
+uint32 BofScriptLowerHalf(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    cpu->A = (uint16_t)(cpu->A + 0x0F);
+    return 0;
+}
+
 /* The script's 24-bit address of message `x2` / 2 (the routines hold the id doubled), 0 when there is none. */
 static uint32_t script_address(uint16_t x2)
 {
@@ -211,10 +335,6 @@ static uint32_t script_address(uint16_t x2)
     if (id >= kScriptIds || !g_snes || !g_snes->cart || g_snes->cart->romSize < 0x200000) return 0;
     const uint8_t *p = g_snes->cart->rom + kScriptTable + 3 * id;
     return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16;
-}
-static void put24(CpuState *cpu, uint16_t at, uint32_t v)
-{
-    for (int i = 0; i < 3; ++i) cpu->ram[(uint16_t)(at + i)] = (uint8_t)(v >> (8 * i));
 }
 /* $80:B51E, the dialogue window: A = the address, $0F44 its bank, X = the id doubled. */
 uint32 BofScriptText1(CpuState *cpu, uint32 pc24)
@@ -275,12 +395,13 @@ static const BofLanguage kLanguages[] = {
       kSkipEs, (int)(sizeof kSkipEs / sizeof kSkipEs[0]), 0, NULL },
     { "en-definitive", "English, Definitive script", "Breath of Fire Definitive Edition 4.1 (script from War of the Goddess)", 0,
       { "850e3cb39a0e896c1bd9e0d79491d9a9e80b8fefdf9c4931cf94e0f1ff8692c3" },
-      NULL, 0, 0, NULL, 1 },
+      NULL, 0, 0, NULL, kScriptEnglish },
+    { "fr-wotg", "Francais, War of the Goddess", "Bad Company, Definitive Edition 2025 Rev.2", 0,
+      { "309f2be3b001caabf9a3c21d87f8d4033fda0f3a6126c1f4482bfd8e1093d823" },
+      NULL, 0, 0, NULL, kScriptFrench },
 };
 enum { kLanguageCount = (int)(sizeof kLanguages / sizeof kLanguages[0]) };
 
-static uint8_t *g_stock;            /* the USA ROM as read, before anything touched it */
-static size_t g_stock_size;
 static const BofLanguage *g_active; /* NULL: English */
 static int g_applied;
 static char g_status[256] = "English";
@@ -411,7 +532,7 @@ uint8_t *BofLangDefinitiveImage(size_t *size)
 {
     if (!g_stock) return NULL;
     for (int i = 0; i < kLanguageCount; ++i)
-        if (kLanguages[i].script) return find_language_image(&kLanguages[i], size);
+        if (kLanguages[i].script == kScriptEnglish) return find_language_image(&kLanguages[i], size);
     return NULL;
 }
 
@@ -470,13 +591,20 @@ void BofLangApply(void)
     size_t n = cart->romImageSize < size ? cart->romImageSize : size;
     size_t taken = 0;
     if (lang->script) {
-        taken = install_script(cart->rom, cart->romSize, image, size);
+        taken = install_script(cart->rom, cart->romSize, image, size, lang->script);
         static const uint32_t kHooks[] = { 0x80B51E, 0x80B5E7, 0x80BC07, 0x83D5C0 };
         int armed = taken != 0;
         for (size_t i = 0; armed && i < sizeof kHooks / sizeof kHooks[0]; ++i)
             armed = snes_mod_hook_arm(kHooks[i], true);
+        if (lang->script == kScriptFrench) {
+            for (size_t i = 0; armed && i < sizeof kFrHooks / sizeof kFrHooks[0]; ++i) armed = snes_mod_hook_arm(kFrHooks[i], true);
+            for (size_t i = 0; armed && i < sizeof kFrOperands / sizeof kFrOperands[0]; ++i)
+                armed = snes_mod_operand_set(kFrOperands[i].pc24, kFrOperands[i].value);
+        }
         if (!armed) {   /* never half a script */
             for (size_t i = 0; i < sizeof kHooks / sizeof kHooks[0]; ++i) snes_mod_hook_arm(kHooks[i], false);
+            for (size_t i = 0; i < sizeof kFrHooks / sizeof kFrHooks[0]; ++i) snes_mod_hook_arm(kFrHooks[i], false);
+            for (size_t i = 0; i < sizeof kFrOperands / sizeof kFrOperands[0]; ++i) snes_mod_operand_clear(kFrOperands[i].pc24);
             memcpy(cart->rom, g_stock, g_stock_size < cart->romImageSize ? g_stock_size : cart->romImageSize);
             free(image);
             set_status("%s could not be loaded; playing with the original script", lang->name, NULL);
@@ -527,9 +655,9 @@ void BofLangAfterStateLoad(void)
     if (hits) fprintf(stderr, "[lang] state from the original English: %d letter tiles replaced\n", hits);
 }
 
-const char *BofLangCode(void) { return g_active && !g_active->script ? g_active->code : "en"; }
+const char *BofLangCode(void) { return g_active && g_active->script != kScriptEnglish ? g_active->code : "en"; }
 int BofLangScript(void) { return g_active && g_active->script; }
-int BofLangExpanded(void) { return g_active && g_active->expanded; }
+int BofLangExpanded(void) { return g_active && (g_active->expanded || g_active->script == kScriptFrench); }
 const char *BofLangStatus(void) { return g_status; }
 
 /* ---- After the machine exists (host hook on_machine_ready) ---------------------------------------------- */
@@ -563,7 +691,7 @@ void BofLangOnMachineReady(void)
 {
     /* Saves: a translation stores names and text in its own letter codes, so each language keeps its own
      * battery save and save states (saves/<code>/). English stays in saves/ as before. */
-    if (g_active && g_active->script) {
+    if (g_active && g_active->script == kScriptEnglish) {
         /* The same letters and the same save as the original English game, so it shares its saves. */
         SnesRa_SetBlocked("Achievements need the original English script");
     } else if (g_active) {

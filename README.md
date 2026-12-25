@@ -255,7 +255,7 @@ them on: [Definitive Edition](#definitive-edition). Details in [docs/DEFINITIVE.
 - **Jukebox:** play any song from the game, in the Esc menu or the Companion ([docs/JUKEBOX.md](docs/JUKEBOX.md)).
 
 ### Languages and accessibility
-- **Fan translations from your own patch:** Portuguese (Brazil), Spanish, French and Italian. The game
+- **Fan translations from your own patch:** Portuguese (Brazil), Spanish, French (two) and Italian. The game
   applies the patch in memory and never changes your ROM ([docs/LANGUAGES.md](docs/LANGUAGES.md)).
 - **Read dialogue aloud** (text-to-speech) with rate, voice and on-screen captions. The voice list includes
   the voices added in Windows *Settings > Time & language > Speech* (for example Microsoft Maria for Portuguese
@@ -462,7 +462,7 @@ This project stands on other people's work. Thank you to all of them.
   runtime from **your own** Breath of Fire (USA) GBA ROM. No GBA data is included. Asset locations were worked
   out with the help of [Normmatt/bof](https://github.com/Normmatt/bof), the GBA disassembly, as a research reference.
 - Translations, applied from the player's own patch: **Hexagon Traduções** (Portuguese, Brazil),
-  **Vegetal Translations** (Spanish), **Terminus Traduction** (French) and **Clomax** (Italian).
+  **Vegetal Translations** (Spanish), **Terminus Traduction** and **Bad Company** (French) and **Clomax** (Italian).
 
 **Shaders**
 - [stb_truetype](https://github.com/nothings/stb) by Sean Barrett (public domain or MIT) reads the font of a text pack.

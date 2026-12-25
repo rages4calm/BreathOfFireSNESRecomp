@@ -553,7 +553,7 @@ try
     try { Translations.ApplyIps(new byte[4], Encoding.ASCII.GetBytes("NOTAPATCH")); Check(false, "non-IPS refused"); }
     catch (InvalidDataException) { checks++; }
     var languages = adapter.Languages(profile);
-    Check(languages.Count == 7 && languages[0].Ready && languages.Skip(1).All(l => !l.Ready && !l.KeepsAchievements), "English ready; five translations and the Definitive script need patches and turn achievements off");
+    Check(languages.Count == 8 && languages[0].Ready && languages.Skip(1).All(l => !l.Ready && !l.KeepsAchievements), "English ready; six translations and the Definitive script need patches and turn achievements off");
     if (haveRom)
     {
         try { LanguagePatches.Add(adapter, profile, junk); Check(false, "junk patch refused"); }
@@ -563,11 +563,11 @@ try
             var codes = new List<string>();
             foreach (var file in Directory.EnumerateFiles(patches, "*.ips").OrderBy(f => f))
                 codes.Add(LanguagePatches.Add(adapter, profile, file).Code);
-            Check(codes.Distinct().OrderBy(c => c, StringComparer.Ordinal).SequenceEqual(new[] { "en-definitive", "es", "fr", "it", "it-b", "pt-BR" }), "the six patches identified (other releases of one may sit beside it): " + string.Join(",", codes));
-            Check(adapter.Languages(profile).All(l => l.Ready), "all seven ready once their patches are in");
+            Check(codes.Distinct().OrderBy(c => c, StringComparer.Ordinal).SequenceEqual(new[] { "en-definitive", "es", "fr", "fr-wotg", "it", "it-b", "pt-BR" }), "the seven patches identified (other releases of one may sit beside it): " + string.Join(",", codes));
+            Check(adapter.Languages(profile).All(l => l.Ready), "all eight ready once their patches are in");
             Check(!adapter.CheckReady(profile, adapter.ReadSettings(profile).Values).Summary.Contains("needs its patch"), "no missing-patch note");
         }
-        else skipped.Add("patch identification (set BOF_LANGUAGES to the folder holding the six .ips)");
+        else skipped.Add("patch identification (set BOF_LANGUAGES to the folder holding the seven .ips)");
     }
 
     // ---- the Definitive Edition page: one button on, one off, and the story row that is the language

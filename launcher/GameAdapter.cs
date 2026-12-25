@@ -375,6 +375,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
             .Concat(Translations.All.Select(entry => installed.TryGetValue(entry.Code, out var file)
                 ? new LanguageInfo(entry.Code, entry.Name, true, entry.Code == Translations.DefinitiveScript
                     ? $"Patch in place ({file}). A rewritten story, with new names for people, places and spells. Uses your normal English saves."
+                    : entry.Code == Translations.FrenchGoddess
+                    ? $"Patch in place ({file}). A rewritten story in French. Only its text is used, not its gameplay changes. Keeps its own saves."
                     : $"Patch in place ({file}). Keeps its own saves.", entry.Credit, KeepsAchievements: false)
                 : new LanguageInfo(entry.Code, entry.Name, false, entry.Code == Translations.DefinitiveScript
                     ? "A rewritten story by fans. Add your Breath of Fire Definitive Edition 4.1 .ips with Add translation patch below, or use the Definitive Edition page, which sets up everything at once."

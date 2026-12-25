@@ -13,7 +13,7 @@ public static class Translations
     /// <param name="ImageSha256">The headerless image each known release gives (they differ only in skipped bytes).</param>
     public sealed record Entry(string Code, string Name, string Credit, bool Headered, params string[] ImageSha256);
 
-    public const string English = "en", DefinitiveScript = "en-definitive";
+    public const string English = "en", DefinitiveScript = "en-definitive", FrenchGoddess = "fr-wotg";
 
     public static readonly IReadOnlyList<Entry> All = new Entry[]
     {
@@ -30,6 +30,8 @@ public static class Translations
         new("es", "Español", "Vegetal Translations, v1.3", true, "2e2fa9741e5e3bf1ef83817a01967962afb3a88fa935d08f0b30e6b824d103c4"),
         // English too, with the rewritten story of the Definitive Edition fan hack. Only that patch's text is used.
         new(DefinitiveScript, "English, Definitive Edition script", "Breath of Fire Definitive Edition 4.1; script from the War of the Goddess hack", false, "850e3cb39a0e896c1bd9e0d79491d9a9e80b8fefdf9c4931cf94e0f1ff8692c3"),
+        // The same hack's story in French. Only that patch's text is used.
+        new(FrenchGoddess, "Français, War of the Goddess", "Bad Company, Definitive Edition 2025 Rev.2", false, "309f2be3b001caabf9a3c21d87f8d4033fda0f3a6126c1f4482bfd8e1093d823"),
     };
 
     public static string NameOf(string code) => code == English ? "English" : All.FirstOrDefault(entry => entry.Code == code)?.Name ?? code;

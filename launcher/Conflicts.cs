@@ -16,7 +16,7 @@ public sealed record InstalledFiles(IReadOnlyCollection<string> Languages, bool 
 public static class Conflicts
 {
     /// <summary>The translations that use the memory above the game's 1.5 MB, where the Definitive portraits go (bof_lang.c, BofLangExpanded).</summary>
-    private static readonly HashSet<string> Expanded = new() { "fr", "it", "it-b" };
+    private static readonly HashSet<string> Expanded = new() { "fr", "it", "it-b", Translations.FrenchGoddess };
 
     private static string Get(IReadOnlyDictionary<string, JsonElement> values, string id) =>
         !values.TryGetValue(id, out var v) ? "" : v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.GetRawText();

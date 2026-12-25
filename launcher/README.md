@@ -56,7 +56,7 @@ names, controller export and saves. Three optional variables add checks against 
 own files, which are read in place and never copied:
 
 - `BOF_ROM` — your USA ROM: ROM check, game 449 and its hash, the launch command.
-- `BOF_LANGUAGES` — a folder holding the five translation patches: each is
+- `BOF_LANGUAGES` — a folder holding the seven patches: each is
   recognised by what it produces.
 - `BOF_EXE` — the built game: it is started headless and silent for 120 frames and
   must find exactly the tracks the launcher imported.

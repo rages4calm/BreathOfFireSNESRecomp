@@ -25,6 +25,7 @@ already has: nothing translated ships with this project.
 | `pt-BR` | Portuguese (Brazil) | Hexagon Traducoes, v1.1 | `BoFBR1.1.ips`, `Breath of Fire (U) [!] [I-BR T-Varios G-Hexagon V-1.1 P-100% A-2001].ips` or `Breath of Fire (U) [T+Bra11_Hexagon].ips` |
 | `es` | Spanish | Vegetal Translations, v1.3 | `vegbof.ips` |
 | `fr` | French | Terminus Traduction, final version (2013) or pre-final (2007) | `BofFr.ips` |
+| `fr-wotg` | French, rewritten story | War of the Goddess in French by Bad Company, Definitive Edition 2025 Rev.2 | `bof1_rev2.ips` |
 | `it` | Italian, everything translated | Clomax, v1.0 A | `Breath of Fire (U) [!] - A.ips` |
 | `it-b` | Italian, item/spell/enemy names in English | Clomax, v1.0 B | `Breath of Fire (U) [!] - B.ips` |
 | `en-definitive` | English, rewritten | the script of Breath of Fire Definitive Edition 4.1 | `Breath of Fire Definitive Edition 4.1.ips` |
@@ -86,6 +87,21 @@ changes are separate switches: see [DEFINITIVE.md](DEFINITIVE.md).
 - The field menu's picture labels go to `$B5:8000`, and the graphics table's entry for them points there.
 - If any part cannot be installed, the whole script is taken back and the game plays in its original English.
 - Native code stays native: the boot log says `excluded=0`.
+
+### War of the Goddess in French (`fr-wotg`, 2026-12-25)
+
+Bad Company's patch is the same hack in French, so it goes through the same routines and hooks. Only its text, font and
+button labels are used: running with B, the changed fusions and its other gameplay changes are not. It differs in a few ways:
+
+- It moved the word list, the menu strings and the item, gear and enemy names, and added code to read them there.
+  `install_names_fr` puts those tables back where the original reads them. The menu strings are longer than their old
+  place, so they stay in bank `$BF`, and three `mod_operand`s in `recomp/bank00.cfg` point the lookup there.
+- Enemy names have 10 letters: a hook at `$80:D687` shows them, and the name in an attack's window starts two letters further left.
+- Its font is laid out anew, so five places that draw a letter by tile number are switched (`bank03.cfg`, `bank07.cfg`).
+- Spell names are English in the patch. Six of them still use two-letters-in-one cells that its font no longer has, which
+  shows as blocks; here they are spelled with single letters ("Lightnin").
+- A hero's name is typed on the original's letter grid, because the patch's grid needs its own cursor code.
+- It has its own saves, in `saves/fr-wotg/`.
 
 ## Verification (2026-12-15)
 

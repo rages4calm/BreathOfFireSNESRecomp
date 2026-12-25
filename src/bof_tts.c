@@ -110,9 +110,18 @@ static const LangGlyph kFr[] = {     /* Terminus, both versions: lower case, lig
     { 0x98, "e" }, { 0x99, "y" }, { 0x9A, "z" },
     { 0x2C, "." }, { 0x3B, "," }, { 0x24, "\"" }, { 0x28, "\"" },
 };
+static const LangGlyph kFrWotg[] = { /* Bad Company 2025 Rev.2: the original's letters, plus accents */
+    { 0x6C, "\xC3\xA1" /* á */ }, { 0x6D, "\xC3\xA0" /* à */ }, { 0x6E, "\xC3\xA2" /* â */ }, { 0x6F, "\xC3\xA4" /* ä */ },
+    { 0x70, "\xC3\xA9" /* é */ }, { 0x71, "\xC3\xA8" /* è */ }, { 0x72, "\xC3\xAA" /* ê */ }, { 0x73, "\xC3\xAB" /* ë */ },
+    { 0x74, "\xC3\xAD" /* í */ }, { 0x75, "\xC3\xAC" /* ì */ }, { 0x76, "\xC3\xAE" /* î */ }, { 0x77, "\xC3\xAF" /* ï */ },
+    { 0x78, "\xC3\xB3" /* ó */ }, { 0x79, "\xC3\xB2" /* ò */ }, { 0x7A, "\xC3\xB4" /* ô */ }, { 0x7B, "\xC3\xB6" /* ö */ },
+    { 0x7C, "\xC3\xBA" /* ú */ }, { 0x7D, "\xC3\xB9" /* ù */ }, { 0x7E, "\xC3\xBB" /* û */ }, { 0x80, "\xC3\xBC" /* ü */ },
+    { 0x9B, "\xC3\xA7" /* ç */ }, { 0xEC, "\xC3\xA1" /* á */ }, { 0xED, "\xC3\xA0" /* à */ },
+};
 #define LANG_MAP(code, own, t) { code, own, t, (int)(sizeof t / sizeof t[0]) }
 static const LangMap kLangMaps[] = {
-    LANG_MAP("pt-BR", 0, kPtBr), LANG_MAP("es", 0, kEs), LANG_MAP("fr", 1, kFr), LANG_MAP("it", 0, kIt), LANG_MAP("it-b", 0, kIt),
+    LANG_MAP("pt-BR", 0, kPtBr), LANG_MAP("es", 0, kEs), LANG_MAP("fr", 1, kFr), LANG_MAP("fr-wotg", 0, kFrWotg),
+    LANG_MAP("it", 0, kIt), LANG_MAP("it-b", 0, kIt),
 };
 
 static const char *s_map_lang;   /* the BofLangCode() the map was chosen for */
@@ -378,7 +387,7 @@ static void enumerate_voices(void)
 static int voice_for_language(const char *code)
 {
     static const struct { const char *code; unsigned lcid; } kLcid[] = {
-        { "pt-BR", 0x416 }, { "fr", 0x40C }, { "it", 0x410 }, { "it-b", 0x410 }, { "es", 0x40A },
+        { "pt-BR", 0x416 }, { "fr", 0x40C }, { "fr-wotg", 0x40C }, { "it", 0x410 }, { "it-b", 0x410 }, { "es", 0x40A },
     };
     unsigned lcid = 0;
     for (size_t i = 0; i < sizeof kLcid / sizeof kLcid[0]; i++) if (!strcmp(code, kLcid[i].code)) lcid = kLcid[i].lcid;
