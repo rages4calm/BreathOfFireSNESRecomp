@@ -28,7 +28,8 @@
  * slot the stats switch to that slot's saved ones. The engine runs a mod_hook once per execution, so the hooks
  * count every call.
  *
- * File: saves/save.stats (saves/<lang>/save.stats for a translation, beside its own saves), key=value text,
+ * File: save.stats beside the battery save in use (saves/, or the folder of a translation, a randomizer seed or an
+ * Archipelago room, whose slots are other games), key=value text,
  * written to a temporary file and renamed, the previous one kept as .bak. Written at every battle end, every
  * in-game save, every minute of play and at exit. */
 #include "bof_stats.h"
@@ -156,10 +157,11 @@ void BofStatsFormatTime(uint32_t frames, char *out, size_t cap)
 
 static int stats_path(char *out, size_t cap)
 {
-    char leaf[256];
-    const char *code = BofLangCode();
-    if (code && strcmp(code, "en")) snprintf(leaf, sizeof leaf, "saves/%s/save.stats", code);
-    else snprintf(leaf, sizeof leaf, "saves/save.stats");
+    char leaf[1024];
+    RtlSramFilePath(leaf, sizeof leaf);   /* saves/save.srm, or the one of the translation, the seed or the room */
+    char *name = strrchr(leaf, '/');
+    if (!name || (size_t)(name - leaf) + sizeof "/save.stats" > sizeof leaf) return 0;
+    strcpy(name, "/save.stats");
     return snesrecomp_exe_dir_path(leaf, out, cap);
 }
 
@@ -539,8 +541,12 @@ static void battle_end(void)
 
 void BofStatsAfterFrame(void)
 {
-    if (!s_synced) resync();
     const int in_game = BofStatsInGame();
+    if (!s_synced) {
+        resync();
+        /* A state loaded before the first frame (Resume where you left off): the stats of its save slot. */
+        if (in_game && wram_slot() >= 0) use_slot(wram_slot());
+    }
     if (in_game && s_enabled) {
         add(kBofStat_Frames, 1);
         if (++s_since_write >= kWriteEveryFrames && s_dirty) stats_write();
