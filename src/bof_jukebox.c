@@ -537,7 +537,7 @@ static int jukebox_mode(int argc, char **argv)
             }
             if (!play.fading && finite && !BofJbIsJingle(play.track) &&
                 ((loops > 0 && l >= loops) || (seconds > 0 && pos >= (uint64_t)(seconds * kRateNative)))) {
-                play.fading = 1; play.fade_at = pos;
+                play.fading = 1; play.fade_at = pos - 512;   /* the fade starts with this block */
             }
             if (finite && BofJbIsJingle(play.track) && seconds > 0 && pos >= (uint64_t)(seconds * kRateNative)) play.ended = 1;
             if (play.fading) {
@@ -693,7 +693,7 @@ static int jb_pull(void *ud, int16_t *dst, int max_frames)
         s_silent_run = BofJbSilent(s_jb) ? s_silent_run + (uint64_t)max_frames : 0;
         if (pos > 16000 && s_silent_run >= 8000) s_done = 1;
     } else if (!s_fading && s_mode != kModeRepeat && BofJbLoops(s_jb) >= kMenuLoops) {
-        s_fading = 1; s_fade_at = pos;
+        s_fading = 1; s_fade_at = pos - (uint64_t)max_frames;   /* the fade starts with this block */
     }
     if (s_fading) {
         for (int i = 0; i < max_frames; ++i) {
