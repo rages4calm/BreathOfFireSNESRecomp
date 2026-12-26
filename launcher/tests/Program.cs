@@ -880,6 +880,31 @@ try
     var refused = false;
     try { adapter.ExportToRuntime(profile, configuration); } catch (InvalidOperationException) { refused = true; }
     Check(refused && Line("Turbo") == "Turbo=R2", "a button the game cannot read is refused and nothing is written");
+    configuration = adapter.ImportExisting(profile)!;
+    {
+        // The game's own Controls page changed them: the Controllers page's copy follows, and only then.
+        string padFile = Path.Combine(game, "config.ini"), ownPath = adapter.ControllerConfigurationPath(profile), before = File.ReadAllText(padFile);
+        var ownStore = new ControllerConfigurationStore(ownPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(ownPath)!);
+        ownStore.Write(configuration, ownStore.Read().Revision);
+        string Mine(string id) => string.Join(",", ownStore.Read().Configuration!.DefaultProfile.BindingsFor(id));
+        string a = Mine("snes.a"), b = Mine("snes.b"), own = File.ReadAllText(ownPath);
+        File.SetLastWriteTimeUtc(padFile, DateTime.UtcNow.AddMinutes(1));
+        adapter.ReadSettings(profile);
+        Check(File.ReadAllText(ownPath) == own, "the same buttons: the Controllers page's copy is left alone");
+        var changed = System.Text.RegularExpressions.Regex.Replace(before, @"(?m)^Controls\s*=.*?(\r?)$", "Controls = DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, A, B, Y, X, Lb, Rb$1");
+        changed = System.Text.RegularExpressions.Regex.Replace(changed, @"(?m)^Turbo\s*=\s*R2", "Turbo = L2+Y");
+        File.WriteAllText(padFile, System.Text.RegularExpressions.Regex.Replace(changed, @"(?m)^Action1Pad\s*=.*?(\r?)$", "Action1Pad = -1$1"));
+        File.SetLastWriteTimeUtc(padFile, DateTime.UtcNow.AddMinutes(-9)); File.SetLastWriteTimeUtc(ownPath, DateTime.UtcNow.AddMinutes(-5));
+        adapter.ReadSettings(profile);
+        Check(Mine("snes.a") == a, "an older config.ini changes nothing");
+        File.SetLastWriteTimeUtc(padFile, DateTime.UtcNow);
+        adapter.ReadSettings(profile);
+        Check(Mine("snes.a") == b && Mine("snes.b") == a && Mine("bof.pad.turbo") == new PadBinding(PhysicalControl.North, PhysicalControl.LeftTrigger).ToString() && Mine("bof.pad.fieldguide") == "", "buttons changed in the game show in the Companion");
+        File.Delete(ownPath);
+        File.WriteAllText(padFile, before);
+        Bind("bof.pad.turbo", new(PhysicalControl.LeftPaddle1));
+    }
     // ---- back buttons of an Android handheld: one shortcut each, in keys the game's Android screen reads
     string Rear(string key) => IniDocument.FromBytes(File.ReadAllBytes(Path.Combine(game, "config.ini"))).Get("Controller", "ExtraButton" + key) ?? "";
     bool RearRefused() { try { adapter.ExportToRuntime(profile, configuration); return false; } catch (InvalidOperationException) { return true; } }

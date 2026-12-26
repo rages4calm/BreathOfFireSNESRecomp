@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Companion.Launcher.Core;
 using Companion.Launcher.Input;
 
@@ -62,6 +63,26 @@ public sealed partial class GameAdapter
     private static bool GestureFits(PadShortcut shortcut, ControllerProfile profile) =>
         profile.BindingsFor("snes.select").FirstOrDefault() == new PadBinding(PhysicalControl.Back)
         && (shortcut.Command != "SettingsMenu" || profile.BindingsFor("snes.l").FirstOrDefault() == new PadBinding(PhysicalControl.LeftShoulder));
+
+    /// <summary>The Controllers page keeps its own copy of the buttons (controllers.json). When they were changed on the game's own Controls page
+    /// since (src/bof_controls.c), that copy takes them over, or the page would show the old ones and put them back on the next Save.</summary>
+    private void FollowTheGame(ProfileDescriptor profile, string data)
+    {
+        try
+        {
+            string ini = Path.Combine(data, NativeConfig.ConfigFile), own = ControllerConfigurationPath(profile);
+            if (!Usable(data) || !File.Exists(own) || File.GetLastWriteTimeUtc(ini) <= File.GetLastWriteTimeUtc(own)) return;
+            var store = new ControllerConfigurationStore(own);
+            var (mine, revision) = store.Read();
+            if (mine is null || ImportExisting(profile) is not { } game) return;
+            var changed = Actions.Where(action => !mine.DefaultProfile.BindingsFor(action.Id).SequenceEqual(game.DefaultProfile.BindingsFor(action.Id))).ToArray();
+            if (changed.Length == 0) return;
+            foreach (var action in changed) mine.DefaultProfile.Bindings[action.Id] = game.DefaultProfile.BindingsFor(action.Id).Select(binding => binding.ToString()).ToList();
+            store.Write(mine, revision);
+        }
+        // The copy stays as it is: a damaged one is the Controllers page's to explain.
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or SettingsConflictException) { }
+    }
 
     /// <summary>A [GamepadMap] line's first entry, and the rest with its comma.</summary>
     private static (string First, string Others) FirstOf(IniDocument document, string command)

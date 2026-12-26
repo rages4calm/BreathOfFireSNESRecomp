@@ -90,6 +90,7 @@ target_sources(BreathOfFireSNESRecomp PRIVATE
     src/bof_flash.c
     src/bof_mouse.c
     src/bof_confirm.c
+    src/bof_controls.c
     src/bof_menuinfo.c
     src/bof_hud.c
     src/bof_gbaui.c

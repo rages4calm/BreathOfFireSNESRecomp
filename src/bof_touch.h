@@ -4,8 +4,10 @@
 #ifdef __ANDROID__
 void BofTouchOnMachineReady(void);
 void BofTouchAfterFrame(void);
+void BofTouchKeysChanged(void);   /* the hotkeys in config.ini changed (src/bof_controls.c) */
 #else
 static inline void BofTouchOnMachineReady(void) {}
 static inline void BofTouchAfterFrame(void) {}
+static inline void BofTouchKeysChanged(void) {}
 #endif
 #endif

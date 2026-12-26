@@ -531,9 +531,10 @@ final class TouchOverlay extends View {
                 }
                 break;
             case TouchLayout.X:
-                if (state == TouchLayout.STATES) {       // down into the tray
-                    path.moveTo(x, y - s * 0.95f); path.lineTo(x, y + s * 0.3f); path.moveTo(x - s * 0.5f, y - s * 0.2f); path.lineTo(x, y + s * 0.3f); path.lineTo(x + s * 0.5f, y - s * 0.2f);
-                    path.moveTo(x - s * 0.9f, y + s * 0.35f); path.lineTo(x - s * 0.9f, y + s * 0.9f); path.lineTo(x + s * 0.9f, y + s * 0.9f); path.lineTo(x + s * 0.9f, y + s * 0.35f);
+                if (state == TouchLayout.STATES || state == TouchLayout.PANEL) {       // down into the tray; a cross elsewhere
+                    if (state == TouchLayout.PANEL) { path.moveTo(x - s * 0.7f, y - s * 0.7f); path.lineTo(x + s * 0.7f, y + s * 0.7f); path.moveTo(x + s * 0.7f, y - s * 0.7f); path.lineTo(x - s * 0.7f, y + s * 0.7f); }
+                    else { path.moveTo(x, y - s * 0.95f); path.lineTo(x, y + s * 0.3f); path.moveTo(x - s * 0.5f, y - s * 0.2f); path.lineTo(x, y + s * 0.3f); path.lineTo(x + s * 0.5f, y - s * 0.2f);
+                        path.moveTo(x - s * 0.9f, y + s * 0.35f); path.lineTo(x - s * 0.9f, y + s * 0.9f); path.lineTo(x + s * 0.9f, y + s * 0.9f); path.lineTo(x + s * 0.9f, y + s * 0.35f); }
                     c.drawPath(path, stroke); break;
                 }
                 for (int k = -1; k <= 1; k++) { c.drawLine(x - s * 0.3f, y + k * s * 0.65f, x + s * 0.95f, y + k * s * 0.65f, stroke); c.drawCircle(x - s * 0.85f, y + k * s * 0.65f, s * 0.15f, fill); }

@@ -13,6 +13,7 @@
  * written when the app goes to the background (SDL_EVENT_WILL_ENTER_BACKGROUND), as at a normal exit. */
 #ifdef __ANDROID__
 #include "bof_touch.h"
+#include "bof_controls.h"
 
 #include <jni.h>
 #include <stdatomic.h>
@@ -86,15 +87,22 @@ static bool on_app_event(void *ud, SDL_Event *e)
     return true;
 }
 
-void BofTouchOnMachineReady(void)
+void BofTouchKeysChanged(void)
 {
     static const int cmds[kCmdCount] = { kKeys_SettingsMenu, kKeys_Turbo, kKeys_Rewind, kKeys_SaveStateMenu, kKeys_Save, kKeys_Load };
     static const SDL_Keymod mods[] = { SDL_KMOD_NONE, SDL_KMOD_LSHIFT, SDL_KMOD_LCTRL, SDL_KMOD_LALT };
-    for (int i = 0; i < kCmdCount; i++)
+    for (int i = 0; i < kCmdCount; i++) {
+        atomic_store(&s_key[i], 0);
         for (size_t m = 0; m < sizeof mods / sizeof mods[0] && !s_key[i]; m++) {
             atomic_store(&s_mod[i], (int)mods[m]);
             atomic_store(&s_key[i], key_for(cmds[i], mods[m]));
         }
+    }
+}
+
+void BofTouchOnMachineReady(void)
+{
+    BofTouchKeysChanged();
     read_back_buttons();
     SDL_AddEventWatch(on_app_event, NULL);
     atomic_store(&s_state, kReady);
@@ -157,7 +165,7 @@ JAVA(jint, nativeState)(JNIEnv *env, jclass cls)
     uint32_t s = atomic_load(&s_state);
     if (!(s & kReady)) return (jint)s;
     if (snes_savestate_menu_is_open()) s = (s & ~(uint32_t)kStateMask) | kStates;   /* X saves there */
-    else if (snes_settings_menu_is_open() || snes_rewind_is_open()) s = (s & ~(uint32_t)kStateMask) | kPanel;
+    else if (snes_settings_menu_is_open() || snes_rewind_is_open() || snes_controls_panel_is_open()) s = (s & ~(uint32_t)kStateMask) | kPanel;
     return (jint)s;
 }
 

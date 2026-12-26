@@ -107,7 +107,7 @@ final class TouchLayout {
             case DIALOGUE: return id == PAD || id == A || id == B || id == FAST || id == SYSTEM;
             case MENU: return id == PAD || id == A || id == B || id == X || id == L || id == R || id == SYSTEM;
             case BATTLE: return id == PAD || id == A || id == B || id == L || id == R || id == FAST || id == SYSTEM;
-            case PANEL: return id == PAD || id == A || id == B || id == L || id == R;
+            case PANEL: return id == PAD || id == A || id == B || id == X || id == L || id == R;      // X: takes a button away under Controls
             case STATES: return id == PAD || id == A || id == B || id == X;                          // the save-state list: A loads, X saves
             default: return true;
         }
@@ -120,7 +120,7 @@ final class TouchLayout {
         switch (id) {
             case A: return state == DIALOGUE ? "Next" : state == FIELD ? "Talk" : state == UNKNOWN ? "OK" : state == STATES ? "Load" : "Select";
             case B: return state == FIELD ? "Run" : "Back";
-            case X: return state == STATES ? "Save" : "Menu";
+            case X: return state == STATES ? "Save" : state == PANEL ? "X" : "Menu";
             case Y: return "Action";
             case MAP: return state == UNKNOWN ? "START" : "Map";
             default: return "";

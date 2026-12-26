@@ -54,6 +54,7 @@
 #include "bof_mouse.h"
 #include "bof_gbaui.h"
 #include "bof_confirm.h"
+#include "bof_controls.h"
 #include "bof_ffaudio.h"
 #include "bof_jukebox.h"
 #include "bof_motion.h"
@@ -284,6 +285,7 @@ static const SnesDesktopHostGame kGameHost = {
      * fed to the game; the Field Guide's map follows save-state loads (BofOnStateLoaded). */
     .input_action_labels = kTitleActions,
     .input_action_count  = 3,
+    .controls            = &kBofControls,        /* the Esc menu's Controls page (src/bof_controls.c) */
     .secondary_view      = BofFgSecondaryView,   /* the Map window option */
     /* Fast-forward music at normal tempo (src/bof_ffaudio.c). */
     .turbo_changed       = BofFfAudioTurboChanged,

@@ -79,11 +79,12 @@ The full list is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). The ones peo
 
 > **Press Esc in game** (or **Select+L** on a controller) for the **in-game settings menu**. Nearly everything
 > in the Companion is also there: display, widescreen, shaders, text speed, battles, music and the jukebox,
-> the Field Guide, gameplay switches, language and more, changed while you play. A few things, like key
-> rebinding, the ROM and updates, are in the Companion only.
+> the Field Guide, gameplay switches, language and more, changed while you play. **Controls**, near
+> the bottom, changes every key and controller button. A few things, like the ROM and updates, are in the
+> Companion only.
 
-Every key and button below can be rebound in the Companion (**Keyboard**, **Controllers** and **Hotkeys**
-pages). Controllers work as plugged in: see [docs/CONTROLS.md](docs/CONTROLS.md) for handhelds and the A/B
+You can change the keys and buttons in the game (Esc, then **Controls**) or in the Companion (**Keyboard**,
+**Controllers** and **Hotkeys** pages). Controllers work as plugged in: see [docs/CONTROLS.md](docs/CONTROLS.md) for handhelds and the A/B
 layout.
 
 | Keyboard | SNES button | | Hotkey | Default |
@@ -205,7 +206,7 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 ### Gameplay switches (design choices, all off by default)
 - **Shared EXP:** every member gets the full EXP of a battle, reserve included.
 - **Uncapped damage and stats:** damage up to 9,999 and ATK/DEF up to 999.
-- **Party rotate:** R3 / L3 on a controller, E / Q on the keyboard (rebindable in the launcher), like the GBA release.
+- **Party rotate:** R3 / L3 on a controller, E / Q on the keyboard (change them in the game or the launcher), like the GBA release.
 - **Bug fixes** for known original-game bugs: Nina's EXP curve and the high-ATK damage wrap-around
   ([docs/BUGFIXES.md](docs/BUGFIXES.md)).
 

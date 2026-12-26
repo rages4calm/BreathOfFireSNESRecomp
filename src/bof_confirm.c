@@ -118,6 +118,9 @@ static void apply(void)
     remove(tmp);
 }
 
+int BofConfirmIsXbox(void) { return s_xbox; }
+void BofConfirmReload(void) { apply(); }
+
 static int get(void *ud) { (void)ud; return s_xbox; }
 static void set(void *ud, int v)
 {

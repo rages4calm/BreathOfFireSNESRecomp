@@ -3,6 +3,21 @@
 Every setting here is in the Companion launcher, and most are also in the in-game settings (Esc). You never
 need to edit an ini file.
 
+## Changing keys and buttons in the game
+
+Press **Esc** (or **Select+L** on a controller) and pick **Controls**, near the bottom. It lists the Super Nintendo
+buttons, the Field Guide, the party rotate and the shortcuts, each with its key and its controller button. This works
+however you start the game, also without the Companion.
+
+- Pick one with A or Enter, then press the new key or button. It counts at once and is saved.
+- X or Delete takes a key or button away from a shortcut.
+- Two Super Nintendo buttons that want the same key change places. A shortcut cannot take a key the game needs.
+- A shortcut can also be Shift, Ctrl or Alt with a key, or two controller buttons held together.
+- The settings always keep a key and a button, so you can always get back in.
+- **Everything back to default** resets all of it.
+
+The Companion shows the same keys and buttons the next time you open it. The page is for player 1.
+
 ## Controllers
 
 The game uses SDL3, which reads XInput pads (Xbox and most PC pads), DirectInput and HID gamepads, PlayStation
@@ -33,7 +48,7 @@ Select, a shoulder button or a trigger, then press the other). The Field Guide t
 | Load state (slot 1) | none |
 | Field Guide | none; L2 is free |
 
-Close the game before you change them. Moving a shortcut also frees its old buttons.
+In the Companion, close the game before you change them. Moving a shortcut also frees its old buttons.
 
 **Save state** and **Load state** work at once, without asking: saving replaces what is in slot 1, and loading drops
 everything since that save. Two buttons held together are safer than one. The save-state menu has every slot.
@@ -69,5 +84,5 @@ matches your pad, that is the letter printed on the button. The keyboard is not 
 ## Party rotate
 
 With **Party rotate** set to **Rotate buttons**, R3 and L3 (the stick clicks) rotate the front row on the
-field. On the keyboard, E and Q do the same. You can rebind them on the launcher's Controllers page (Party
-rotate) and under Keyboard. They work whether player 1 is set to the keyboard or to a controller.
+field. On the keyboard, E and Q do the same. You can change them in the game (Esc, **Controls**), or in the launcher
+on the Controllers page (Party rotate) and under Keyboard. They work whether player 1 is set to the keyboard or to a controller.

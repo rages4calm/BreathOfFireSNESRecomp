@@ -183,6 +183,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         }
         values[NativeConfig.DeScriptId] = OptionValue.From(Text(values, NativeConfig.LanguageId) == Translations.DefinitiveScript ? "on" : "off");
         foreach (var option in Definition.Options) values.TryAdd(option.Id, option.DefaultValue.Clone());
+        FollowTheGame(profile, data);
         return new(values, stored.Revision + "|" + folder + "|" + data + "|" + nativeRevision);
     }
 

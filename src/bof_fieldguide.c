@@ -953,6 +953,16 @@ static void write_word(const char *leaf, const char *word)
 
 static int key_get(void *ud) { (void)ud; return s_key; }
 static void key_set(void *ud, int v) { (void)ud; if (v >= 0 && v < kKeyCount) { s_key = v; write_word("fieldguide_key.txt", kKeyNames[v]); } }
+/* For the Controls page (src/bof_controls.c): the letter, 0 when off. The setter keeps one of the five letters itself (1); any other
+ * key is config.ini's Action1Key (0), and the letter is then off. */
+int BofFieldGuideKey(void) { return s_key < kKeyCount - 1 ? kKeyNames[s_key][0] : 0; }
+int BofFieldGuideSetKey(int letter)
+{
+    int i = 0;
+    while (i < kKeyCount - 1 && kKeyNames[i][0] != letter) i++;
+    if (i != s_key) key_set(NULL, i);
+    return i < kKeyCount - 1;
+}
 static int det_get(void *ud) { (void)ud; return s_details_always; }
 static void det_set(void *ud, int v) { (void)ud; if (v == 0 || v == 1) { s_details_always = v; write_word("bestiary.txt", kDetailNames[v]); } }
 static int win_get(void *ud) { (void)ud; return s_window; }

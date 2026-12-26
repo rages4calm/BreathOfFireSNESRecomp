@@ -95,6 +95,8 @@ int  BofFgPlaceOfMap(int map);
 /* ---- options ---------------------------------------------------------------- */
 int  BofFgDetailsAlways(void);  /* bestiary: show an enemy's numbers before it is defeated */
 int  BofFgWindowOn(void);       /* the map also in a second window */
+int  BofFieldGuideKey(void);    /* its letter, 0 when off */
+int  BofFieldGuideSetKey(int letter);   /* 1: kept; 0: not one of its letters, and it has none now */
 int  BofFgFreeField(void);      /* the hero is walking the field: no battle, dialogue, menu, fade or scene */
 
 /* ---- host wiring (src/main.c, src/game_rtl.c) ------------------------------- */
