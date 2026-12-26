@@ -9,7 +9,7 @@ final class TouchLayout {
     /** SNES pad word, as the game reads it: B Y Select Start Up Down Left Right A X L R from bit 0. */
     static final int SNES_B = 1, SNES_Y = 2, SNES_SELECT = 4, SNES_START = 8, UP = 0x10, DOWN = 0x20, LEFT = 0x40, RIGHT = 0x80,
             SNES_A = 0x100, SNES_X = 0x200, SNES_L = 0x400, SNES_R = 0x800;
-    static final int UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, MENU = 3, BATTLE = 4, PANEL = 5;
+    static final int UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, MENU = 3, BATTLE = 4, PANEL = 5, STATES = 6;
     static final int LANDSCAPE = 0, PORTRAIT = 1, TABLET = 2;
     static final String[] FORM_KEYS = {"landscape", "portrait", "tablet"};
     static final String[] NAMES = {"Direction pad", "Confirm", "Cancel", "Menu", "Action", "Party back", "Party forward", "Map",
@@ -108,6 +108,7 @@ final class TouchLayout {
             case MENU: return id == PAD || id == A || id == B || id == X || id == L || id == R || id == SYSTEM;
             case BATTLE: return id == PAD || id == A || id == B || id == L || id == R || id == FAST || id == SYSTEM;
             case PANEL: return id == PAD || id == A || id == B || id == L || id == R;
+            case STATES: return id == PAD || id == A || id == B || id == X;                          // the save-state list: A loads, X saves
             default: return true;
         }
     }
@@ -117,9 +118,9 @@ final class TouchLayout {
 
     static String label(int id, int state) {
         switch (id) {
-            case A: return state == DIALOGUE ? "Next" : state == FIELD ? "Talk" : state == UNKNOWN ? "OK" : "Select";
+            case A: return state == DIALOGUE ? "Next" : state == FIELD ? "Talk" : state == UNKNOWN ? "OK" : state == STATES ? "Load" : "Select";
             case B: return state == FIELD ? "Run" : "Back";
-            case X: return "Menu";
+            case X: return state == STATES ? "Save" : "Menu";
             case Y: return "Action";
             case MAP: return state == UNKNOWN ? "START" : "Map";
             default: return "";

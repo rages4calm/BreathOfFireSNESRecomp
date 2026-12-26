@@ -209,7 +209,7 @@ final class TouchOverlay extends View {
 
     /** A finger on the picture reaches SDL as an ordinary touch, in the picture's own coordinates. */
     private void pointer(Finger f, int action, float pressure) {
-        if (!tapMenus && state != TouchLayout.PANEL) return;
+        if (!tapMenus && state != TouchLayout.PANEL && state != TouchLayout.STATES) return;
         final View s = game.picture();
         if (s == null || s.getWidth() == 0 || s.getHeight() == 0) return;
         SDLActivity.onNativeTouch(f.device, f.id, action, (f.x - s.getLeft()) / s.getWidth(), (f.y - s.getTop()) / s.getHeight(), Math.min(1, pressure));
@@ -531,6 +531,11 @@ final class TouchOverlay extends View {
                 }
                 break;
             case TouchLayout.X:
+                if (state == TouchLayout.STATES) {       // down into the tray
+                    path.moveTo(x, y - s * 0.95f); path.lineTo(x, y + s * 0.3f); path.moveTo(x - s * 0.5f, y - s * 0.2f); path.lineTo(x, y + s * 0.3f); path.lineTo(x + s * 0.5f, y - s * 0.2f);
+                    path.moveTo(x - s * 0.9f, y + s * 0.35f); path.lineTo(x - s * 0.9f, y + s * 0.9f); path.lineTo(x + s * 0.9f, y + s * 0.9f); path.lineTo(x + s * 0.9f, y + s * 0.35f);
+                    c.drawPath(path, stroke); break;
+                }
                 for (int k = -1; k <= 1; k++) { c.drawLine(x - s * 0.3f, y + k * s * 0.65f, x + s * 0.95f, y + k * s * 0.65f, stroke); c.drawCircle(x - s * 0.85f, y + k * s * 0.65f, s * 0.15f, fill); }
                 break;
             case TouchLayout.Y:                                         // spark

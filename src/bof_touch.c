@@ -32,7 +32,7 @@
 #include "desktop/sdl_compat.h"
 #include "desktop/host_api.h"
 
-enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5 };
+enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5, kStates = 6 };
 enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400 };
 enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdCount };
 
@@ -155,8 +155,9 @@ JAVA(jint, nativeState)(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     uint32_t s = atomic_load(&s_state);
-    if ((s & kReady) && (snes_settings_menu_is_open() || snes_savestate_menu_is_open() || snes_rewind_is_open()))
-        s = (s & ~(uint32_t)kStateMask) | kPanel;
+    if (!(s & kReady)) return (jint)s;
+    if (snes_savestate_menu_is_open()) s = (s & ~(uint32_t)kStateMask) | kStates;   /* X saves there */
+    else if (snes_settings_menu_is_open() || snes_rewind_is_open()) s = (s & ~(uint32_t)kStateMask) | kPanel;
     return (jint)s;
 }
 
