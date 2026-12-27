@@ -30,7 +30,8 @@
  * frames with the option on or off. Off by default; smooth_motion.txt beside the executable keeps it.
  *
  * Test aids (never saved): BOF_MOTION=0/1 overrides the option, BOF_MOTION_HZ=<hz> stands in for the display
- * refresh (headless runs have none), BOF_MOTION_K=<k> forces k, BOF_MOTION_TEST=<dir> renders every shown
+ * refresh (headless runs have none), BOF_MOTION_K=<k> forces k, BOF_MOTION_VSYNC=0/1 forces
+ * who paces, BOF_MOTION_WAIT=<ms> makes each frame wait while the display paces, BOF_MOTION_TEST=<dir> renders every shown
  * field at alpha 0.5 and 1 and checks alpha 1 against the field (BOF_MOTION_TEST_FROM/_TO dump pictures).
  */
 #include "bof_motion.h"
@@ -59,8 +60,10 @@ static double NowMs(void)
     QueryPerformanceCounter(&c);
     return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
 }
+static void SleepMs(int ms) { Sleep((DWORD)ms); }
 #else
 static double NowMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static void SleepMs(int ms) { struct timespec t = { ms / 1000, ms % 1000 * 1000000L }; nanosleep(&t, NULL); }
 #endif
 
 enum {
@@ -75,6 +78,7 @@ enum {
 
 static int s_on;            /* the option */
 static int s_env = -1;      /* BOF_MOTION override, -1 none */
+static int s_vsync_env = -1, s_wait_env;   /* BOF_MOTION_VSYNC, BOF_MOTION_WAIT */
 static double s_refresh;    /* last display refresh the host reported */
 static double s_hz_env;     /* BOF_MOTION_HZ */
 static int s_k_env;         /* BOF_MOTION_K */
@@ -207,9 +211,11 @@ int BofMotionSlotAnchors(const uint16_t *oam, int16_t ax[128], uint8_t owned[128
 }
 
 static void TestField(const SnesMotionRecord *r);
+static void WatchPace(void);
 
 void BofMotionCapture(struct SnesMotionRecord *r)
 {
+    WatchPace();
     BofMotion *m = (BofMotion *)r->game;
     if (!m) return;
     m->map = W(0x0C8E);
@@ -382,7 +388,40 @@ double BofMotionPresentationHz(double refresh)
     return r >= 65 ? r : 0;   /* a 60 Hz screen already shows every frame once */
 }
 
-int BofMotionPresentationVsync(void) { return Active(); }
+/* Who paces the pictures: the display (each one waits for its refresh, which is evenest) or the host's timer.
+ * Waiting costs more than one refresh on some fast displays: a player's log at 200 Hz (RTX 4060 Ti)
+ * shows about 20 ms a picture, so the game ran at 50 frames a second and its sound stuttered. So the display
+ * paces only up to kVsyncMaxHz (measured even at 75 Hz), and only while the game keeps its speed that way. */
+enum { kVsyncMaxHz = 90, kPaceFrames = 60, kPaceStrikes = 2 };
+static int s_too_slow;    /* waiting for the display cost game speed: timer until the option is set again */
+
+int BofMotionPresentationVsync(void)
+{
+    if (!Active()) return 0;
+    if (s_vsync_env >= 0) return s_vsync_env;
+    return Refresh() < kVsyncMaxHz && !s_too_slow;
+}
+
+/* Once per game frame. Two windows of 60 frames in a row under 57 frames a second: stop waiting. A gap (a menu,
+ * a pause, a window being dragged) starts over. */
+static void WatchPace(void)
+{
+    static double start, last;
+    static int frames, strikes;
+    if (!BofMotionPresentationVsync()) { frames = strikes = 0; last = 0; return; }
+    if (s_wait_env > 0) SleepMs(s_wait_env);   /* BOF_MOTION_WAIT: a display that makes every picture wait */
+    const double now = NowMs();
+    if (!(last > 0) || now - last > 250) { start = now; frames = strikes = 0; }
+    last = now;
+    if (now == start || ++frames < kPaceFrames) return;
+    strikes = (now - start) / frames > 1000.0 / 57 ? strikes + 1 : 0;
+    start = now;
+    frames = 0;
+    if (strikes < kPaceStrikes) return;
+    s_too_slow = 1;
+    fprintf(stderr, "[motion] waiting for the %.0f Hz display slowed the game; the timer paces the pictures now\n",
+            Refresh());
+}
 
 /* k from the refresh: the alpha grid is refresh / 60.0988 steps per frame. */
 static int ScaleFor(double r)
@@ -422,6 +461,7 @@ static void OptSet(void *ud, int value)
     (void)ud;
     if (value < 0 || value > 1) return;
     s_on = value;
+    s_too_slow = 0;
     ArmHooks(Active());
     snesrecomp_desktop_request_clock_reset();
     char path[1100];
@@ -448,6 +488,10 @@ void BofMotionOnMachineReady(void)
     if (e && *e) s_hz_env = atof(e);
     e = getenv("BOF_MOTION_K");
     if (e && *e) s_k_env = atoi(e);
+    e = getenv("BOF_MOTION_VSYNC");
+    if (e && *e) s_vsync_env = atoi(e) != 0;
+    e = getenv("BOF_MOTION_WAIT");
+    if (e && *e) s_wait_env = atoi(e);
     ArmHooks(Active());
     SnesSettingItem it;
     memset(&it, 0, sizeof it);

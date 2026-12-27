@@ -2,6 +2,9 @@
 
 Both need your own Breath of Fire (USA) ROM, as on Windows. Nothing of the game is included.
 
+The newest Linux and Android files are in [**0.3.34**](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases/tag/v0.3.34). A release that changes nothing for them is
+Windows only.
+
 ## Android
 
 1. Download `breathoffire-x.y.z-android-arm64.apk` on the phone or tablet and open it. Android asks once to allow
