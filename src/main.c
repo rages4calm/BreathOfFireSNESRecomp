@@ -69,6 +69,7 @@
 #include "bof_touch.h"
 #include "bof_battlespeed.h"
 #include "bof_report.h"
+#include "bof_slowlog.h"
 #include "achievements/snes_ra.h"
 #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
 
@@ -227,6 +228,12 @@ static void BofAfterConfig(void)
         g_config.state_menu_pad_binding = 1000 + (1 << SDL_CONTROLLER_BUTTON_BACK) + (1 << SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 }
 
+static void BofTurboChanged(int on)
+{
+    BofFfAudioTurboChanged(on);
+    BofSlowLogTurboChanged(on);
+}
+
 /* Both the stats (practice-run marking) and the Field Guide (its map) follow a save-state load. */
 static void BofOnStateLoaded(int source)
 {
@@ -288,7 +295,7 @@ static const SnesDesktopHostGame kGameHost = {
     .controls            = &kBofControls,        /* the Esc menu's Controls page (src/bof_controls.c) */
     .secondary_view      = BofFgSecondaryView,   /* the Map window option */
     /* Fast-forward music at normal tempo (src/bof_ffaudio.c). */
-    .turbo_changed       = BofFfAudioTurboChanged,
+    .turbo_changed       = BofTurboChanged,
     /* Colour-blind filters: the host's COLOUR FILTER and FILTER STRENGTH rows, config.ini [Graphics]. */
     .color_filter_supported = 1,
     /* Before/after preview: the host's SHADER, SMOOTHING and COLOUR FILTER rows shrink the menu to a strip and,
@@ -312,6 +319,7 @@ static const SnesDesktopHostGame kGameHost = {
     .present_scale       = BofMotionPresentScale,
     .draw_frame_scaled   = BofMotionDrawFrameScaled,
     .problem_report      = &kProblemReport,   /* src/bof_report.c */
+    .host_observation    = BofSlowLogObserve, /* src/bof_slowlog.c: why the game runs slow, in the session log */
 };
 
 #ifndef __ANDROID__
