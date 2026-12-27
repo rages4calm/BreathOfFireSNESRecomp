@@ -65,9 +65,10 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         return saved is { Length: > 0 } && Path.IsPathFullyQualified(saved) ? saved : "";
     }
 
-    // ---- Updates: GitHub releases of this repository, one zip per platform (scripts/package_release.sh). ----
+    // ---- Updates: GitHub releases of this repository, one zip per platform, or the .apk (scripts/package_release.sh, package_android.sh). ----
     public UpdateSource UpdateSource { get; } = new("rages4calm", "BreathOfFireSNESRecomp",
-        new Dictionary<string, string> { ["windows-x64"] = "breathoffire-{version}-windows-x64.zip", ["linux-x64"] = "breathoffire-{version}-linux-x64.zip" },
+        new Dictionary<string, string> { ["windows-x64"] = "breathoffire-{version}-windows-x64.zip", ["linux-x64"] = "breathoffire-{version}-linux-x64.zip",
+            ["android-arm64"] = "breathoffire-{version}-android-arm64.apk" },
         OperatingSystem.IsWindows() ? "Breath of Fire Companion.exe" : "Breath of Fire Companion");
     public string UpdateDataDirectory => Path.Combine(DataRoot, GameId);
 

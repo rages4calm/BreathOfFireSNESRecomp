@@ -25,6 +25,8 @@ public sealed class MainActivity : AvaloniaMainActivity
         var game = Path.Combine(files, "game");
         InstallGameFiles(game);
         launches = new GameLauncher(this);
+        // The updater compares releases with this; .NET has no entry assembly here to read it from.
+        Companion.Launcher.Updates.UpdateEnvironment.InstalledVersion ??= PackageManager!.GetPackageInfo(PackageName!, 0)!.VersionName;
         controllers ??= new AndroidControllers(this);
         HostPlatform.PackageGameRunning = GameRunning;
         CompanionApp.AdapterFactory = () => new GameAdapter(Path.Combine(files, "companion"), game);

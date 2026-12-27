@@ -456,7 +456,7 @@ end
 -- ---- battle ---------------------------------------------------------------------------------------------------------------
 function battler(i) return 0x1000 + 0xA0 * i end
 function members() local t = {} for i = 0, 7 do local a = battler(i) if rd8(a) == 3 or not in_battle() and rd8(a + 0x4A) > 0 and rd8(a + 0x48) & 0x40 == 0 then t[#t + 1] = { i = i, a = a, id = rd8(a + 0xE), level = rd8(a + 0x4A), max = rd16(a + 0x4C), hp = rd16(a + 0x4E) } end end return t end
-function foes() local t = {} for i = 0, 7 do local a = 0x1580 + 0xA0 * i if rd8(a) ~= 0 and rd16(a + 0x4C) > 0 then t[#t + 1] = { i = i, id = rd8(a + 0xE), max = rd16(a + 0x4C), hp = rd16(a + 0x4E) } end end return t end
+function foes() local t = {} for i = 0, 7 do local a = 0x1580 + 0x80 * i if rd8(a) ~= 0 and rd16(a + 0x4C) > 0 then t[#t + 1] = { i = i, id = rd8(a + 0xE), max = rd16(a + 0x4C), hp = rd16(a + 0x4E) } end end return t end
 WEAKEN = false                                         -- true: enemies come down to 1 HP (practice only)
 function fight(cap)
   local f0, last, sum0, said = emu.framecount(), emu.framecount(), -1, false
@@ -468,7 +468,7 @@ function fight(cap)
     if now - last > 9000 then fail("the battle stands still") end
     if not said and #foe > 0 and rd8(A_ASKS) == 8 then said = true local s = {} for _, f in ipairs(foe) do s[#s + 1] = string.format("%02X/%d", f.id, f.max) end note("battle " .. table.concat(s, " ")) print("BATTLE " .. table.concat(s, " ") .. " " .. diag()) end
     if GOD then for _, p in ipairs(members()) do if p.hp > 0 and p.hp < p.max then wr16(p.a + 0x4E, p.max) end end end
-    if WEAKEN then for _, f in ipairs(foe) do if f.hp > 1 then wr16(0x1580 + 0xA0 * f.i + 0x4E, 1) end end end
+    if WEAKEN then for _, f in ipairs(foe) do if f.hp > 1 then wr16(0x1580 + 0x80 * f.i + 0x4E, 1) end end end
     if rd8(A_ASKS) == 8 and rd8(A_SCREEN) ~= 0 and FIGHT_PLAN and FIGHT_PLAN(foe) then
     elseif rd8(A_ASKS) == 8 then
       frames(4)

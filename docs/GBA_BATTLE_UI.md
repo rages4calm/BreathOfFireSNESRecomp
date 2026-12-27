@@ -53,6 +53,8 @@ game's own; the GBA windows are drawn over the SNES picture from what the game s
   RUN down the right (the GBA's words; STAT, ORDR and SWAP are new four-letter words for commands the
   GBA does not have). A member's actions are ATTK, DFND, SPEL and ITEM. The mouse (Mouse in menus)
   clicks these words.
+- **Moving in it:** Up and Down go through the middle column, **L** jumps to AUTO and **R** to RUN. Left and Right
+  step through the commands in the SNES game's order.
 - **Between screens.** While commands are chosen, the SNES game animates its own windows from one screen to
   the next (the icon bar opening, the actions sliding in, the member box moving to the next member, a list opening
   or closing). Those frames are drawn as GBA frames too: the command window stays up until the next one replaces

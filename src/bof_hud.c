@@ -85,12 +85,44 @@ static int oam_covers(int x0, int y0, int x1, int y1)
 
 static int s_hp_logged[8];
 
+/* Enemies standing close together (the eight of formation $70): a bar and number that would cover another's goes to the
+ * nearest free place above or below. Field pixels; a place once taken is kept until its own place is clear by a margin. */
+typedef struct { int x0, y0, x1, y1; } HpBox;
+static HpBox s_hp_box[8];
+static int s_hp_boxes, s_hp_off[8];
+
+static int hp_free(int x, int y, int half, int tall, int room)
+{
+    if (y < 4 || y > 140) return 0;
+    for (int i = 0; i < s_hp_boxes; i++) {
+        const HpBox *b = &s_hp_box[i];
+        if (x - half - room < b->x1 && x + half + room > b->x0 && y - room < b->y1 && y + tall + room > b->y0) return 0;
+    }
+    return 1;
+}
+
+static int hp_place(int n, int x, int y, int half, int tall)
+{
+    int off = 0, found = hp_free(x, y, half, tall, s_hp_off[n] ? 3 : 0);
+    if (!found && s_hp_off[n]) { off = s_hp_off[n]; found = hp_free(x, y + off, half, tall, 0); }
+    for (int d = 0; d <= 110 && !found; d++) {
+        off = d; found = hp_free(x, y + off, half, tall, 0);
+        if (!found) { off = -d; found = hp_free(x, y + off, half, tall, 0); }
+    }
+    if (!found) off = 0;
+    s_hp_off[n] = off;
+    y += off;
+    s_hp_box[s_hp_boxes++] = (HpBox){ x - half, y, x + half, y + tall };
+    return y;
+}
+
 static int draw_enemy_hp(uint32_t *px, int stride, int w, int h)
 {
     if (s_hp_mode == kHpOff || !(g_ram[0x0088] & 0x80) || !g_ppu || !BofHudPictureVisible()) return 0;
     const int ox = 2 * pillar_of(w);
     const int camx = rd16(0x0CC6), camy = rd16(0x0CC9);
     int drew = 0;
+    s_hp_boxes = 0;
     for (int n = 0; n < 8; n++) {
         const unsigned b = 0x1580 + n * 0x80;
         if (!g_ram[b] || (g_ram[b + 0x49] & 0x80)) { s_hp_logged[n] = 0; continue; }
@@ -98,8 +130,14 @@ static int draw_enemy_hp(uint32_t *px, int stride, int w, int h)
         if (ax < 0 || ax > 255 || ay < 8 || ay > 223) continue;
         if (!oam_covers(ax - 10, ay - 40, ax + 10, ay - 4)) continue;
         const int max = rd16(b + 0x4C), hp = rd16(b + 0x4E);
+        if (!max && !hp) continue;   /* not an enemy: the second body the game draws while a boss attacks (issue 33) */
         const int unknown = (g_ram[b + 0x49] & 0x04) || max == 0xFFFF || max == 0;
-        const int bw = 28, bx = ax - bw / 2, by = ay + 3 > 140 ? 140 : ay + 3;
+        char buf[16];
+        if (unknown) snprintf(buf, sizeof buf, "??");
+        else snprintf(buf, sizeof buf, "%d", hp);
+        const int tw = 16 * (int)strlen(buf), numbers = s_hp_mode == kHpNumbers || unknown;
+        const int bw = 28, bx = ax - bw / 2, half = numbers && tw / 2 > bw ? tw / 4 + 1 : bw / 2 + 1;
+        const int by = hp_place(n, ax, ay + 3 > 140 ? 140 : ay + 3, half, numbers ? 13 : 5);
         /* canvas: 2x the field */
         snes_ovl_fill_rect(px, stride, h, ox + 2 * bx - 2, 2 * by - 2, 2 * bw + 4, 8, 0xE0101018u);
         if (!unknown) {
@@ -107,11 +145,7 @@ static int draw_enemy_hp(uint32_t *px, int stride, int w, int h)
             const uint32_t col = hp * 4 <= max ? 0xFFFF5040u : hp * 2 <= max ? 0xFFFFD040u : 0xFF50E060u;
             snes_ovl_fill_rect(px, stride, h, ox + 2 * bx, 2 * by, fill, 4, col);
         }
-        if (s_hp_mode == kHpNumbers || unknown) {
-            char buf[16];
-            if (unknown) snprintf(buf, sizeof buf, "??");
-            else snprintf(buf, sizeof buf, "%d", hp);
-            const int tw = 16 * (int)strlen(buf);
+        if (numbers) {
             snes_ovl_fill_rect(px, stride, h, ox + 2 * ax - tw / 2 - 2, 2 * by + 6, tw + 4, 18, 0xC0101018u);
             snes_ovl_draw_text(px, stride, h, ox + 2 * ax - tw / 2, 2 * by + 7, buf, 0xFFFFFFFFu, 2);
         }

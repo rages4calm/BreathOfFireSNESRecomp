@@ -26,7 +26,7 @@ typedef enum BofStatId {
     kBofStat_Gold,             /* gold won in battle (as given, multipliers included) */
     kBofStat_Exp,              /* EXP won in battle (as given) */
     kBofStat_Frames,           /* emulated frames with a game loaded (play time = frames / 60.0988) */
-    kBofStat_AssistedBattles,  /* battles won while an EXP or gold multiplier was on */
+    kBofStat_AssistedBattles,  /* battles won while an EXP, gold or drop rate multiplier was on */
     kBofStat_Count
 } BofStatId;
 

@@ -204,15 +204,18 @@ static int BofHandleEvent(const union SDL_Event *event)
 
 /* Title action 1 opens the Field Guide, 2 and 3 rotate the party (src/bof_defx.c); the mouse may press the game's
  * buttons. */
+uint32_t g_bof_test_pad;   /* stays 0 outside the Lua test build */
 static uint32_t BofTitleInputs(uint32_t human)
 {
     BofDefxVirtualPadTest();
+    const uint32_t test = g_bof_test_pad ? SnesInputPackSeat((uint16_t)g_bof_test_pad, 0) : 0;   /* bof_testtools.c */
+    human |= test;
     /* The action buttons the host's poll skipped (src/bof_defx.c): returned, so they are recorded like its own. */
     const uint32_t skipped = SnesInputPackSeat((uint16_t)BofDefxActionsHostSkips(), 0) | BofDefxOnePlayerPads(human);
     human |= skipped;
     BofFieldGuideTitleInputs(human);
     BofDefxRotateInputs(human);
-    return skipped | BofMouseTitleInputs(human) | BofGbaUiTitleInputs(human);
+    return test | skipped | BofMouseTitleInputs(human) | BofGbaUiTitleInputs(human);
 }
 
 static const char *const kTitleActions[] = { "Field guide", "Party rotate", "Party rotate back" };

@@ -3,6 +3,7 @@
  *   shot FILE.bmp      the picture as drawn, side areas included
  *   look               the picture in numbers: brightness, then for the left side, the middle and the right side the share of
  *                      the commonest colour in percent and that colour, and a sum of the middle
+ *   pad MASK           player 1 holds these buttons (hex), as from a real pad: through the title's own input code
  *   formation F [BG]   the next battle fights this formation (hex), on this battle ground */
 #include "bof_testtools.h"
 
@@ -21,6 +22,7 @@ void BofTestToolsOnMachineReady(void) {}
 #include "snes/ppu.h"
 
 extern Ppu *g_ppu;
+extern uint32_t g_bof_test_pad;   /* src/main.c */
 
 static void WriteBmp(const char *path)
 {
@@ -78,6 +80,7 @@ static int GameCommand(const char *name, const char *args, char *result, size_t 
         return 1;
     }
     if (!g_ppu || !g_ppu->renderBuffer) { snprintf(result, cap, "no picture yet"); return 0; }
+    if (!strcmp(name, "pad")) { g_bof_test_pad = (uint32_t)strtoul(args, NULL, 16); return 1; }
     if (!strcmp(name, "shot")) { WriteBmp(args); return 1; }
     if (!strcmp(name, "look")) { Look(result, cap); return 1; }
     snprintf(result, cap, "unknown command %s", name);

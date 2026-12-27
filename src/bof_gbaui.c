@@ -797,13 +797,10 @@ static const char *const kBarWords[4] = { "FGHT", "STAT", "ORDR", "SWAP" };
 static const int kBarRow[6] = { 0, -1, -2, 1, 2, 3 };   /* cursor -> middle row, or -1 AUTO / -2 RUN */
 static const char *const kActWords[4] = { "ATTK", "DFND", "SPEL", "ITEM" };
 
-static int s_nav = -1;   /* Up/Down on the way to this cursor index (BofGbaUiTitleInputs), or -1 */
-
 static void draw_command(const Canvas *cv, int acts)
 {
     const int col0 = acts ? 2 : 0, cols = acts ? 6 : 10, x0 = acts ? kCmdX + 16 : kCmdX;
     int sel = acts ? g_ram[0x0F05] : g_ram[0x0F04];
-    if (s_nav >= 0) sel = s_nav;
     if (sel < 0 || sel > (acts ? 3 : 5)) sel = 0;
     gradient(cv, x0, kCmdY, 8 * cols, 72);
     /* the highlight, under the words */
@@ -1102,42 +1099,72 @@ static void battle_faces(const Canvas *cv)
         }
 }
 
-/* Up and Down in the GBA command windows (issue 13). The game's own bar is one row that only knows Left and Right, so
- * they become those presses, one step at a time, waiting for the cursor to move. From FGHT, STAT, ORDR and SWAP the
- * way never leads over AUTO or RUN: a confirm pressed early cannot start one of them. */
+/* Up, Down, L and R in the GBA command windows (issues 13 and 30). The game's own bar is one row that only knows Left
+ * and Right, so each of these goes to it together with one press of Right, and where the game has worked out the new
+ * cursor ($83:BF96, BofGbaUiBarMove) it becomes the command meant. One press moves once and sounds once, and nothing is
+ * passed on the way: a confirm pressed early cannot start AUTO or RUN. The hook goes by the buttons the game reads, so
+ * a rewind, a replay and the other side of a net game see the same. */
+enum { kPadUp = 0x0010, kPadDown = 0x0020, kPadRight = 0x0080, kPadL = 0x0400, kPadR = 0x0800 };
+
+static int bar_target(int acts, int cur, unsigned pad)
+{
+    static const int kRows[4] = { 0, 3, 4, 5 };
+    if (cur > (acts ? 3 : 5)) return cur;
+    if (pad & (kPadUp | kPadDown)) {
+        const int step = pad & kPadDown ? 1 : 3;
+        if (acts) return (cur + step) & 3;
+        return kBarRow[cur] < 0 ? 0 : kRows[(kBarRow[cur] + step) & 3];   /* from AUTO and RUN to FGHT */
+    }
+    if (acts) return cur;
+    return pad & kPadL ? 1 : pad & kPadR ? 2 : cur;   /* AUTO, RUN */
+}
+
+/* $83:BF96, the bar's cursor step: A = the new cursor, Y = its byte in page $0F00, $0CAA/$0CAB = the pad. */
+uint32 BofGbaUiBarMove(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    if (!BofGbaUiActive() || !(g_ram[0x0088] & 0x80)) return 0;
+    const int state = battle_state(), acts = state == kStateActs, y = cpu->Y & 0xFF;
+    if ((state != kStateBar && !acts) || y != (acts ? 5 : 4)) return 0;
+    const unsigned hi = g_ram[0x0CAB], lo = g_ram[0x0CAA];
+    const unsigned pad = (hi & 0x08 ? kPadUp : 0) | (hi & 0x04 ? kPadDown : 0) | (lo & 0x20 ? kPadL : 0) | (lo & 0x10 ? kPadR : 0);
+    const int cur = g_ram[0x0F00 + y];
+    if (pad && !(hi & 0x02)) {
+        const int to = bar_target(acts, cur, pad);
+        if (to != cur) cpu->A = (uint16)((cpu->A & 0xFF00) | to);
+    }
+    return 0;
+}
+
 uint32_t BofGbaUiTitleInputs(uint32_t human)
 {
-    enum { kUp = 0x0010, kDown = 0x0020, kLeft = 0x0040, kRight = 0x0080, kRepeatFirst = 22, kRepeat = 8, kSettle = 16 };
-    static uint16_t was, held;
-    static int hold, wait, from, age, tries, screen;
-    const uint16_t pad = SnesInputSeat(human, 0), updown = pad & (kUp | kDown);
+    enum { kKeys = kPadUp | kPadDown | kPadL | kPadR, kRepeatFirst = 22, kRepeat = 8, kSettle = 16 };
+    static uint16_t was, want;
+    static int hold, wait, from, age, tries, screen, fresh;
+    const uint16_t pad = SnesInputSeat(human, 0), keys = pad & kKeys;
     const int state = BofGbaUiActive() && (g_ram[0x0088] & 0x80) ? battle_state() : kStateOther;
-    if ((state != kStateBar && state != kStateActs) || state != screen || (pad & 0x0FFF & ~(kUp | kDown))) {
-        screen = state; was = updown; hold = wait = age = tries = 0; s_nav = -1;
+    if ((state != kStateBar && state != kStateActs) || state != screen || (pad & 0x0FFF & ~kKeys)) {
+        screen = state; was = keys; want = 0; hold = wait = age = tries = fresh = 0;
         return 0;
     }
-    const int acts = state == kStateActs, count = acts ? 4 : 6, cur = g_ram[acts ? 0x0F05 : 0x0F04];
-    if (cur >= count) { s_nav = -1; return 0; }
-    age = updown && updown == was ? age + 1 : 0;
-    if ((updown == kUp || updown == kDown) && (updown != was || (age >= kRepeatFirst && (age - kRepeatFirst) % kRepeat == 0))) {
-        static const int kRows[4] = { 0, 3, 4, 5 };
-        const int at = s_nav >= 0 ? s_nav : cur, step = updown == kDown ? 1 : 3;
-        if (acts) s_nav = (at + step) & 3;
-        else s_nav = kBarRow[at] < 0 ? 0 : kRows[(kBarRow[at] + step) & 3];
-        tries = 0;
+    const int acts = state == kStateActs, cur = g_ram[acts ? 0x0F05 : 0x0F04];
+    const int one = keys && !(keys & (keys - 1)), updown = keys & (kPadUp | kPadDown);
+    age = keys && keys == was ? age + 1 : 0;
+    if (one && (keys != was || (updown && age >= kRepeatFirst && (age - kRepeatFirst) % kRepeat == 0))) {
+        want = keys; fresh = 1; tries = 0;
     }
-    was = updown;
-    if (hold > 0) { hold--; return SnesInputPackSeat(held, 0); }
-    if (wait > 0) { wait--; if (cur == from || wait > kSettle - 2) return 0; wait = 0; tries = 0; }
-    if (s_nav < 0) return 0;
-    if (cur == s_nav || ++tries > 4) { s_nav = -1; return 0; }
-    if (acts) held = ((s_nav - cur) & 3) <= 2 ? kRight : kLeft;
-    else {   /* 0 3 4 5 round the back: 0 <-> 5; from AUTO (1) and RUN (2) to FGHT over AUTO only */
-        const int a = cur == 0 ? 6 : cur, b = s_nav == 0 && cur > 2 ? 6 : s_nav;
-        held = b > a ? kRight : kLeft;
+    was = keys;
+    if (hold > 0) { hold--; return SnesInputPackSeat(want | kPadRight, 0); }
+    if (wait > 0) {   /* the game has to see Right let go, and may be busy: try again if the cursor stays */
+        wait--;
+        if (cur == from || wait > kSettle - 2) return 0;
+        wait = 0;
+        if (!fresh) want = 0;
     }
-    from = cur; hold = 1; wait = kSettle;
-    return SnesInputPackSeat(held, 0);
+    if (!want) return 0;
+    if (bar_target(acts, cur, want) == cur || ++tries > 4) { want = 0; return 0; }
+    from = cur; hold = 1; wait = kSettle; fresh = 0;
+    return SnesInputPackSeat(want | kPadRight, 0);
 }
 
 /* Mouse cells of the GBA command windows (src/bof_mouse.c), in the 256x224 picture: the cursor index under (x, y), or
@@ -1258,6 +1285,7 @@ int BofGbaPortraitsDraw(uint32_t *px, int stride, int w, int h)
 
 void BofGbaUiOnMachineReady(void)
 {
+    if (!snes_mod_hook_arm(0x83BF96u, true)) fprintf(stderr, "[gbaui] no mod_hook at $83BF96 in this build\n");
     char word[16];
     read_first_line("battle_ui.txt", word, sizeof word);
     const char *e = getenv("BOF_BATTLE_UI");   /* tests; never saved */

@@ -24,7 +24,8 @@ press a button on a connected controller; touch the screen to bring them back.
 the game. **Uninstalling the app deletes its saves**: on the Companion's **Saves** page, *Save a copy elsewhere…*
 first, and *Add a backup from a file…* brings them back.
 
-**Updates.** Install the newer APK over the old one; saves and settings stay.
+**Updates.** The Companion says when a newer version is out, and *Download in the browser* fetches it (versions up to
+0.3.37 do not find updates). Install the newer APK over the old one, without uninstalling; saves and settings stay.
 
 Not on Android: the desktop picture shaders, keyboard and mouse settings, the field guide in its own window, reading
 dialogue aloud, and installing Breath of Fire into Archipelago (joining a room works).

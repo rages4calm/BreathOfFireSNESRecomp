@@ -7,8 +7,9 @@
  * the whole picture is shown darker, just enough to end that, and it comes back one brightness step a picture at
  * most, so a pattern that alternates every frame does not turn into dimming that alternates. A white flash barely
  * brightens the screen, and a strobe settles at a steady, darker picture that comes back over about a second.
- * Walking from dark to bright ground is a small step too: one that needs less than kBig is left alone until the
- * third within 60 pictures.
+ * A small step, one that needs less than kBig, is left alone until the third within 60 pictures.
+ * Walking is not a flash: the cells lie on the ground and move with the camera, so light and dark ground passing by
+ * is not taken for a change of light (issue 29). Cells that come into view start at their own level.
  *
  * Measured on every scripted battle, the intro and the start of a new game (62 runs, tools/test/flash_meter.py):
  * without it seven runs go past WCAG's three flashes a second over a quarter of the picture, up to 30 a second in
@@ -29,6 +30,7 @@
  * BOF_FLASH=on|off overrides it; BOF_FLASH_LOG=<file> writes, for every shown picture, the frame number, the
  * brightness and the mean linear R, G, B of each 16 x 16 cell (tools/test/flash_meter.py reads it). */
 #include "bof_flash.h"
+#include "bof_wave.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -45,7 +47,7 @@ extern int snes_frame_counter;
 
 int g_bof_flash_dim = 15;
 
-enum { kSize = 16, kCells = 256 / kSize * (224 / kSize), kSpare = kCells / 8 };
+enum { kSize = 16, kCols = 256 / kSize, kRows = 224 / kSize, kCells = kCols * kRows };
 enum { kBig = 11, kRepeat = 3, kSecond = 60 };
 static const float kStep = 0.08f;      /* a cell may brighten this much at once */
 static const float kRise = 0.5f / 60;  /* and its reference climbs this much a picture */
@@ -68,15 +70,17 @@ static int CompareFloat(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
-/* Mean linear R, G, B of the cells of the 256 x 224 middle, every second pixel each way. */
-static void Cells(float out[kCells][3])
+/* Mean linear R, G, B of the cells of the 256 x 224 middle, every second pixel each way. The grid starts ox, oy pixels
+ * outside the picture; the cells that begin there are left out. */
+static void Cells(float out[kCells][3], int ox, int oy)
 {
-    const int size = kSize, cols = 256 / size, budget = g_ppu->extraLeftRight;
+    const int size = kSize, cols = kCols, budget = g_ppu->extraLeftRight;
     for (int i = 0; i < kCells; i++) {
         float sum[3] = { 0, 0, 0 };
+        if ((ox && i % cols == 0) || (oy && i < cols)) continue;
         for (int y = 0; y < size; y += 2) {
-            const uint8_t *px = &g_ppu->renderBuffer[(size_t)(i / cols * size + y) * g_ppu->renderPitch]
-                              + 4 * (budget + i % cols * size);
+            const uint8_t *px = &g_ppu->renderBuffer[(size_t)(i / cols * size - oy + y) * g_ppu->renderPitch]
+                              + 4 * (budget + i % cols * size - ox);
             for (int x = 0; x < size; x += 2, px += 8)
                 for (int c = 0; c < 3; c++) sum[c] += s_lin[px[2 - c]];
         }
@@ -95,11 +99,36 @@ static void Log(int dim)
 {
     float c[kCells][3];
     uint16_t out[2 + kCells * 3];
-    Cells(c);
+    Cells(c, 0, 0);
     out[0] = (uint16_t)snes_frame_counter;
     out[1] = (uint16_t)dim;
     for (int i = 0; i < kCells * 3; i++) out[2 + i] = (uint16_t)(c[i / 3][i % 3] * 65535.0f);
     fwrite(out, sizeof out, 1, s_log);
+}
+
+/* The camera's way since the last picture, 10-bit wrapped. */
+static int CameraStep(unsigned now, unsigned before) { return (int)((now - before + 512) & 1023) - 512; }
+
+/* Lay the grid on the ground: its origin, and the references moved by the whole cells the camera went. A cell whose
+ * ground was not in the picture before has no reference (below zero). A jump of a cell or more is a cut, not a walk. */
+static void FollowCamera(int *ox, int *oy)
+{
+    static unsigned lx, ly;
+    unsigned x, y;
+    BofWaveCamera(&x, &y);
+    const int dx = CameraStep(x, lx), dy = CameraStep(y, ly);
+    *ox = (int)(x % kSize); *oy = (int)(y % kSize);
+    if (s_have_ref && (dx || dy) && abs(dx) < kSize && abs(dy) < kSize) {
+        const int cx = ((int)(lx % kSize) + dx + kSize) / kSize - 1, cy = ((int)(ly % kSize) + dy + kSize) / kSize - 1;
+        float old[kCells];
+        memcpy(old, s_ref, sizeof old);
+        for (int r = 0; r < kRows; r++)
+            for (int c = 0; c < kCols; c++) {
+                const int fr = r + cy, fc = c + cx;
+                s_ref[r * kCols + c] = fr >= 0 && fr < kRows && fc >= 0 && fc < kCols ? old[fr * kCols + fc] : -1;
+            }
+    }
+    lx = x; ly = y;
 }
 
 int BofFlashMeasure(void)
@@ -109,17 +138,20 @@ int BofFlashMeasure(void)
     int dim = 15;
     if (s_on) {
         float rgb[kCells][3], lv[kCells], gain[kCells];
-        Cells(rgb);
+        int ox, oy, n = 0;
+        FollowCamera(&ox, &oy);
+        Cells(rgb, ox, oy);
         for (int i = 0; i < kCells; i++) {
+            if ((ox && i % kCols == 0) || (oy && i < kCols)) { lv[i] = -1; s_ref[i] = -1; continue; }
             lv[i] = Level(rgb[i]);
-            if (!s_have_ref) s_ref[i] = lv[i];
+            if (!s_have_ref || s_ref[i] < 0) s_ref[i] = lv[i];
             const float top = s_ref[i] + kStep;
-            gain[i] = lv[i] > top ? top / lv[i] : 1.0f;
+            gain[n++] = lv[i] > top ? top / lv[i] : 1.0f;
         }
         s_have_ref = 1;
-        qsort(gain, kCells, sizeof gain[0], CompareFloat);
+        qsort(gain, (size_t)n, sizeof gain[0], CompareFloat);
         /* The master brightness scales the picture before the display's gamma. Rounded down, and never to black. */
-        dim = (int)(15.0f * powf(gain[kSpare], 1.0f / 2.2f) + 0.001f);
+        dim = (int)(15.0f * powf(gain[n / 8], 1.0f / 2.2f) + 0.001f);
         if (dim < 1) dim = 1;
         s_picture++;
         if (dim < 15 && !s_over) {
@@ -132,6 +164,7 @@ int BofFlashMeasure(void)
         s_last = dim;
         const float shown = powf((float)dim / 15.0f, 2.2f);
         for (int i = 0; i < kCells; i++) {
+            if (lv[i] < 0) continue;
             const float now = lv[i] * shown, up = s_ref[i] + kRise;
             s_ref[i] = now < up ? now : up;
         }

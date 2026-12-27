@@ -11,6 +11,7 @@
  * drag pans the map.
  * Test hooks (never set in play): BOF_FG_OPEN_AT=<frame> opens the panel after that many main-loop passes; BOF_FG_PAGE=0..2 the
  * page it opens on, BOF_FG_ZOOM=1 opens a map page in the close view (pad Y; SNESRECOMP_PANEL_SCRIPT has no Y). With SNESRECOMP_PANEL_SCRIPT / SNESRECOMP_PANEL_DUMP that gives headless dumps. */
+#include "bof_assist.h"
 #include "bof_fieldguide.h"
 #include "bof_playtest.h"
 
@@ -563,7 +564,7 @@ static void draw_bestiary_page(void)
         char a[16], b[16];
         BofFgItemName(e->drop_common, a, sizeof a);
         BofFgItemName(e->drop_rare, b, sizeof b);
-        const double p = e->drop_chance256 / 256.0 * 100.0;
+        const double p = BofAssistDropChance(e->drop_chance256) / 256.0 * 100.0;
         ROW("Drop", "%s %.1f%%", a, p * 14.0 / 16.0);
         ROW("Rare drop", "%s %.1f%%", b, p * 2.0 / 16.0);
         fg_text(dx, y, "Only the last enemy of a battle", C_DIM); y += 12;

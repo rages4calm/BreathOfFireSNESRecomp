@@ -66,12 +66,16 @@ static unsigned W(unsigned a) { return g_ram[a] | (unsigned)g_ram[a + 1] << 8; }
 static int Dist(unsigned a, unsigned b) { const int d = (int)((a - b) & 0x3FF); return d > 512 ? 1024 - d : d; }
 
 static const unsigned kCamX[2] = { 0x0CC6, 0x0D26 };
+static unsigned s_frame_cam_y;
 static unsigned s_frame_cam[2];   /* the camera blocks as the frame being run began: what its picture shows */
 
 void BofWaveBeforeFrame(void)
 {
     for (int k = 0; k < 2; k++) s_frame_cam[k] = W(kCamX[k]) & 0x3FF;
+    s_frame_cam_y = W(0x0CC9) & 0x3FF;
 }
+
+void BofWaveCamera(unsigned *x, unsigned *y) { *x = s_frame_cam[0]; *y = s_frame_cam_y; }
 
 /* BG1-BG3 whose BGnHOFS an enabled HDMA channel writes (bit n = BG n+1). */
 static unsigned HdmaScrollLayers(void)

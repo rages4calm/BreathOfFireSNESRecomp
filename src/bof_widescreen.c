@@ -537,7 +537,14 @@ static void Room(int cam_x, int cam_y, int bright)
     s_room_on = !off && !s_prim && g_ram[0x0C90] >= 1 && g_ram[0x0C90] <= 3;
     if (!s_room_on) return;
     const int map = W(0x0C8E) & 0x7FFF, jump = abs(cam_x - s_room_lx) > 64 || abs(cam_y - s_room_ly) > 64;
-    if (!bright) s_room_dark = 1;
+    /* A door names the next map, and puts the hero in it, up to half a second before the old picture is gone (issue
+     * 32): the old room stays as it was measured until the picture has been dark or away since the new number came.
+     * Two seconds without either is a change in full view. */
+    static int seen, leaving;
+    const int away = snes_frame_counter < seen || snes_frame_counter > seen + 4;
+    seen = snes_frame_counter;
+    leaving = map != s_room_map ? leaving + 1 : 0;
+    s_room_dark = leaving && (s_room_dark || !bright || away || leaving > 120);
     s_room_lx = cam_x;
     s_room_ly = cam_y;
     int fresh = 0;
@@ -553,7 +560,7 @@ static void Room(int cam_x, int cam_y, int bright)
     /* The map number can be there before the hero is, or before its ground: measured again when he stands outside. */
     const int hx = W(0x1006) >> 4, hy = W(0x1009) >> 4;
     static int was_x, was_y;
-    if (!fresh && (hx != was_x || hy != was_y || snes_frame_counter - s_room_built == 30) && hx < kCols && hy < kRows &&
+    if (!fresh && !leaving && (hx != was_x || hy != was_y || snes_frame_counter - s_room_built == 30) && hx < kCols && hy < kRows &&
         (!BIT(s_reach, hx, hy) || snes_frame_counter - s_room_built == 30) && BofFgWalkable((unsigned)hx * 16, (unsigned)hy * 16)) {
         RoomBuild();
         at_x = at_y = -1;

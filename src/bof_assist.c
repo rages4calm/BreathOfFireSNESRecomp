@@ -14,6 +14,10 @@
  * before the gold is added, the victory text is written and the EXP is split, so the message shows the
  * amounts actually given and the game's own caps (9999 a battle, 999,999 gold, 9,999,999 EXP) still hold.
  *
+ * Item drops: only the last enemy defeated rolls ($84:C1BC). It drops when a random byte (halved first by the
+ * accessory that sets $0FBC bit 7) is not above the enemy's chance byte ($81:F38F), so chance + 1 of 256. The chance
+ * is scaled in A at the compare, $84:C1E1. Which of its two items drops (14/16 or 2/16) is a second roll, untouched.
+ *
  * Each choice is kept in its own file beside the executable and applies at once. mod_hooks in
  * recomp/bank0a.cfg and recomp/bank03.cfg. */
 #include "bof_assist.h"
@@ -27,7 +31,8 @@
 #include "host_paths.h"
 #include "snes_settings_menu.h"
 
-enum { kEncHook = 0x8ADE1Cu, kRollHook1 = 0x8ADE99u, kRollHook2 = 0x8ADEF8u, kGoldHook = 0x83CFFAu, kExpHook = 0x83D057u };
+enum { kEncHook = 0x8ADE1Cu, kRollHook1 = 0x8ADE99u, kRollHook2 = 0x8ADEF8u, kGoldHook = 0x83CFFAu, kExpHook = 0x83D057u,
+       kDropHook = 0x84C1E1u };
 
 typedef struct Option {
     const char *file, *env, *label, *help;
@@ -46,7 +51,7 @@ static const char *const kMulNames[] = { "1", "2", "3", "4", "8", "16" };
 static const char *const kMulText[] = { "1X", "2X", "3X", "4X", "8X", "16X" };
 static const unsigned kMul[] = { 1, 2, 3, 4, 8, 16 };   /* the GBA version gives 2x EXP and 3x gold */
 
-enum { kEnc, kRate, kExp, kGold, kOptions };
+enum { kEnc, kRate, kExp, kGold, kDrop, kOptions };
 static Option s_opt[kOptions] = {
     { "encounters.txt", "BOF_ENCOUNTERS", "ENCOUNTERS",
       "Off: no random battles, for when you just want to get somewhere. Boss and story battles still happen.",
@@ -59,6 +64,9 @@ static Option s_opt[kOptions] = {
       kMulNames, kMulText, 6, 0 },
     { "gold.txt", "BOF_GOLD", "GOLD",
       "Multiplies the gold from every battle. The game still caps a battle at 9999.",
+      kMulNames, kMulText, 6, 0 },
+    { "drop_rate.txt", "BOF_DROP_RATE", "DROP RATE",
+      "How often enemies leave an item. Still only the last enemy defeated in a battle can. Rare items stay the rarer of the two.",
       kMulNames, kMulText, 6, 0 },
 };
 
@@ -130,15 +138,28 @@ static unsigned exp_cap(void)
     return BofDeBalanceOp(0x83D054u, &v) ? v : 9999u;
 }
 
-int BofAssistRewardsMultiplied(void) { return s_opt[kExp].value != 0 || s_opt[kGold].value != 0; }
+int BofAssistRewardsMultiplied(void) { return s_opt[kExp].value != 0 || s_opt[kGold].value != 0 || s_opt[kDrop].value != 0; }
+
+unsigned BofAssistDropChance(unsigned chance256)
+{
+    const unsigned v = chance256 * kMul[s_opt[kDrop].value];
+    return v > 256 ? 256 : v;
+}
 
 uint32 BofGoldReward(CpuState *cpu, uint32 pc24) { (void)pc24; cpu->X = scaled(cpu->X, s_opt[kGold].value, 9999); return 0; }
 uint32 BofExpReward(CpuState *cpu, uint32 pc24)  { (void)pc24; cpu->X = scaled(cpu->X, s_opt[kExp].value, exp_cap()); return 0; }
 
+uint32 BofDropRoll(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    cpu->A = (uint16)((cpu->A & 0xFF00) | (BofAssistDropChance((cpu->A & 0xFFu) + 1u) - 1u));
+    return 0;
+}
+
 void BofAssistOnMachineReady(void)
 {
     for (int i = 0; i < kOptions; i++) load(&s_opt[i]);
-    const uint32 hooks[] = { kEncHook, kRollHook1, kRollHook2, kGoldHook, kExpHook };
+    const uint32 hooks[] = { kEncHook, kRollHook1, kRollHook2, kGoldHook, kExpHook, kDropHook };
     for (size_t i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
         if (!snes_mod_hook_arm(hooks[i], true))
             fprintf(stderr, "[assist] no mod_hook at $%06X in this build\n", (unsigned)hooks[i]);

@@ -112,9 +112,9 @@ try
     File.WriteAllText(Path.Combine(game, "stretch.txt"), "on\n");
     Check(adapter.ReadSettings(profile).Values["video.stretch"].GetString() == "on", "stretch read back");
     File.Delete(Path.Combine(game, "stretch.txt"));
-    File.WriteAllText(Path.Combine(game, "exp.txt"), "3\n"); File.WriteAllText(Path.Combine(game, "gold.txt"), "3\n");
-    { var v = adapter.ReadSettings(profile).Values; Check(v["battle.exp"].GetString() == "3" && v["battle.gold"].GetString() == "3", "3x EXP and gold read back"); }
-    File.Delete(Path.Combine(game, "exp.txt")); File.Delete(Path.Combine(game, "gold.txt"));
+    File.WriteAllText(Path.Combine(game, "exp.txt"), "3\n"); File.WriteAllText(Path.Combine(game, "gold.txt"), "3\n"); File.WriteAllText(Path.Combine(game, "drop_rate.txt"), "8\n");
+    { var v = adapter.ReadSettings(profile).Values; Check(v["battle.exp"].GetString() == "3" && v["battle.gold"].GetString() == "3" && v["battle.drops"].GetString() == "8", "3x EXP and gold and 8x drops read back"); }
+    File.Delete(Path.Combine(game, "exp.txt")); File.Delete(Path.Combine(game, "gold.txt")); File.Delete(Path.Combine(game, "drop_rate.txt"));
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values[NativeConfig.PortraitsId].GetString() == "snes", "Portraits SNES by default");
     {
@@ -1024,6 +1024,7 @@ try
     }
     else skipped.Add("jukebox pipe (set BOF_EXE and BOF_ROM)");
 
+    Check(adapter.UpdateSource.AssetNameFor("android-arm64", Companion.Launcher.Updates.SemanticVersion.Parse("0.3.37")) == "breathoffire-0.3.37-android-arm64.apk", "Android updates name the published .apk");
     // ---- updates (launcher 0.13.0): player files the package did not ship follow the player, with no hook of ours
     {
         var parent = Path.Combine(root, "Games", "Breath of Fire");
