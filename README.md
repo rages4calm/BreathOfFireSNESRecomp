@@ -39,8 +39,8 @@ see [Definitive Edition](#definitive-edition).
 Windows 10/11, 64-bit. Questions people ask a lot are answered in the [FAQ](#faq).
 
 **Linux and Steam Deck:** download the `.AppImage` or the `linux-x64.zip`. **Android:** download the `android-arm64.apk`.
-Both are in [**0.3.34**](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases/tag/v0.3.34), the newest release with Linux and Android files: a release that changes
-nothing for them is Windows only. The steps are in
+The newest Android file is in [**0.3.37**](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases/tag/v0.3.37), the newest Linux files are in
+[**0.3.34**](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases/tag/v0.3.34): a release that changes nothing for them is Windows only. The steps are in
 [docs/LINUX_ANDROID.md](docs/LINUX_ANDROID.md).
 
 ## Definitive Edition
