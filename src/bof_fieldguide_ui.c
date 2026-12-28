@@ -709,6 +709,7 @@ static int ui_requested(void)
     return 1;
 }
 static int ui_is_open(void) { return s_open; }
+int BofFgUiIsOpen(void) { return s_open; }
 static void ui_close(void) { s_open = 0; s_drag = 0; }
 
 static void page(int d) { s_page = (s_page + kPages + d) % kPages; s_pan_x = s_pan_y = 0; s_zoom = 0; }

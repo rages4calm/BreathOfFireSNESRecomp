@@ -24,8 +24,10 @@
 
 #include "common_rtl.h"
 #include "config.h"
+#include "bof_fieldguide.h"
 #include "bof_stats.h"
 #include "host_main.h"
+#include "snes_osd.h"
 #include "snes_rewind.h"
 #include "snes_savestate_menu.h"
 #include "snes_settings_menu.h"
@@ -33,13 +35,14 @@
 #include "desktop/sdl_compat.h"
 #include "desktop/host_api.h"
 
-enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5, kStates = 6 };
+enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5, kStates = 6, kGuide = 7 };
 enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400 };
-enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdCount };
+enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdKeys, kCmdGuide = kCmdKeys };   /* up to kCmdKeys: sent as a key */
 
 static _Atomic uint32_t s_state;
-static _Atomic int s_key[kCmdCount];   /* SDL keycode, 0 = the player unbound it */
-static _Atomic int s_mod[kCmdCount];   /* and the modifier held with it (saving is Shift+F1) */
+static _Atomic int s_key[kCmdKeys];   /* SDL keycode, 0 = the player unbound it */
+static _Atomic int s_mod[kCmdKeys];   /* and the modifier held with it (saving is Shift+F1) */
+static _Atomic int s_guide;            /* the pause panel's Field Guide row: opened on the game thread */
 
 /* Back buttons of a handheld (KEYCODE_BUTTON_C and _Z), which SDL gives no gamepad name: config.ini [Controller]
  * ExtraButtonC / ExtraButtonZ = a host command, written by the Companion. A command index + 1; 0 = the button does nothing. */
@@ -48,7 +51,7 @@ static _Atomic int s_back[2];
 static void read_back_buttons(void)
 {
     static const char *const keys[2] = { "ExtraButtonC", "ExtraButtonZ" };
-    static const char *const words[kCmdCount] = { "SettingsMenu", "Turbo", "Rewind", "SaveStateMenu", "Save", "Load" };
+    static const char *const words[kCmdKeys] = { "SettingsMenu", "Turbo", "Rewind", "SaveStateMenu", "Save", "Load" };
     FILE *f = fopen(snesrecomp_desktop_config_path(), "r");
     if (!f) return;
     char line[512], key[32], word[32];
@@ -58,7 +61,7 @@ static void read_back_buttons(void)
         if (*p == '[') { here = !strncasecmp(p, "[Controller]", 12); continue; }
         if (!here || sscanf(p, "%31[A-Za-z] = %31[A-Za-z]", key, word) != 2) continue;
         for (int b = 0; b < 2; b++) if (!strcasecmp(key, keys[b]))
-            for (int c = 0; c < kCmdCount; c++) if (!strcasecmp(word, words[c])) atomic_store(&s_back[b], c + 1);
+            for (int c = 0; c < kCmdKeys; c++) if (!strcasecmp(word, words[c])) atomic_store(&s_back[b], c + 1);
     }
     fclose(f);
     if (s_back[0] || s_back[1])
@@ -89,9 +92,9 @@ static bool on_app_event(void *ud, SDL_Event *e)
 
 void BofTouchKeysChanged(void)
 {
-    static const int cmds[kCmdCount] = { kKeys_SettingsMenu, kKeys_Turbo, kKeys_Rewind, kKeys_SaveStateMenu, kKeys_Save, kKeys_Load };
+    static const int cmds[kCmdKeys] = { kKeys_SettingsMenu, kKeys_Turbo, kKeys_Rewind, kKeys_SaveStateMenu, kKeys_Save, kKeys_Load };
     static const SDL_Keymod mods[] = { SDL_KMOD_NONE, SDL_KMOD_LSHIFT, SDL_KMOD_LCTRL, SDL_KMOD_LALT };
-    for (int i = 0; i < kCmdCount; i++) {
+    for (int i = 0; i < kCmdKeys; i++) {
         atomic_store(&s_key[i], 0);
         for (size_t m = 0; m < sizeof mods / sizeof mods[0] && !s_key[i]; m++) {
             atomic_store(&s_mod[i], (int)mods[m]);
@@ -120,6 +123,10 @@ void BofTouchAfterFrame(void)
     if (SDL_HasGamepad()) s |= kController;
     if (snes_rewind_enabled()) s |= kRewind;   /* off: the pause panel leaves its Rewind row out */
     atomic_store(&s_state, s | kReady);
+    if (atomic_exchange(&s_guide, 0)) {
+        if (BofFgFreeField()) BofFgUiRequestOpen();
+        else snes_osd_push("The Field Guide opens while you walk around", 0);
+    }
     /* The engine buffers the log; Android ends an app without warning, so write it out once a second. */
     static unsigned frames;
     if (++frames % 60 == 0) { fflush(stdout); fflush(stderr); }
@@ -136,7 +143,8 @@ JAVA(void, nativeButtons)(JNIEnv *env, jclass cls, jint buttons)
 JAVA(void, nativeCommand)(JNIEnv *env, jclass cls, jint which, jboolean down)
 {
     (void)env; (void)cls;
-    if (which < 0 || which >= kCmdCount) return;
+    if (which == kCmdGuide) { if (down) atomic_store(&s_guide, 1); return; }
+    if (which < 0 || which >= kCmdKeys) return;
     const int key = atomic_load(&s_key[which]);
     if (!key || !g_window) return;
     SDL_Event e;
@@ -165,6 +173,7 @@ JAVA(jint, nativeState)(JNIEnv *env, jclass cls)
     uint32_t s = atomic_load(&s_state);
     if (!(s & kReady)) return (jint)s;
     if (snes_savestate_menu_is_open()) s = (s & ~(uint32_t)kStateMask) | kStates;   /* X saves there */
+    else if (BofFgUiIsOpen()) s = (s & ~(uint32_t)kStateMask) | kGuide;
     else if (snes_settings_menu_is_open() || snes_rewind_is_open() || snes_controls_panel_is_open()) s = (s & ~(uint32_t)kStateMask) | kPanel;
     return (jint)s;
 }

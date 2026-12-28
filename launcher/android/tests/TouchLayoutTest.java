@@ -30,6 +30,8 @@ public final class TouchLayoutTest {
         check(TouchLayout.bits(TouchLayout.MAP, TouchLayout.UNKNOWN) == TouchLayout.SNES_START && TouchLayout.bits(TouchLayout.MAP, TouchLayout.FIELD) == TouchLayout.SNES_SELECT, "START on the title, Map in the field");
         check(TouchLayout.shownIn(TouchLayout.X, TouchLayout.STATES) && TouchLayout.shownIn(TouchLayout.A, TouchLayout.STATES) && TouchLayout.label(TouchLayout.X, TouchLayout.STATES).equals("Save")
                 && TouchLayout.label(TouchLayout.A, TouchLayout.STATES).equals("Load"), "the save-state list keeps Load and Save");
+        check(!TouchLayout.shownIn(TouchLayout.A, TouchLayout.GUIDE) && !TouchLayout.shownIn(TouchLayout.MAP, TouchLayout.GUIDE) && TouchLayout.label(TouchLayout.B, TouchLayout.GUIDE).equals("Back")
+                && TouchLayout.label(TouchLayout.Y, TouchLayout.GUIDE).equals("Zoom") && TouchLayout.shownIn(TouchLayout.L, TouchLayout.GUIDE), "the Field Guide has its own buttons");
         final TouchLayout.Item map = t.items[TouchLayout.MAP]; t.place(1, 0, 0, 915, 412); map.hidden = true;
         check(t.hit(map.cx, map.cy, TouchLayout.UNKNOWN) == map && t.hit(map.cx, map.cy, TouchLayout.FIELD) != map, "a hidden Map button still gives START on the title");
         System.out.println("TouchLayout: " + checks + " checks passed");

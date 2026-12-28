@@ -9,7 +9,7 @@ final class TouchLayout {
     /** SNES pad word, as the game reads it: B Y Select Start Up Down Left Right A X L R from bit 0. */
     static final int SNES_B = 1, SNES_Y = 2, SNES_SELECT = 4, SNES_START = 8, UP = 0x10, DOWN = 0x20, LEFT = 0x40, RIGHT = 0x80,
             SNES_A = 0x100, SNES_X = 0x200, SNES_L = 0x400, SNES_R = 0x800;
-    static final int UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, MENU = 3, BATTLE = 4, PANEL = 5, STATES = 6;
+    static final int UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, MENU = 3, BATTLE = 4, PANEL = 5, STATES = 6, GUIDE = 7;
     static final int LANDSCAPE = 0, PORTRAIT = 1, TABLET = 2;
     static final String[] FORM_KEYS = {"landscape", "portrait", "tablet"};
     static final String[] NAMES = {"Direction pad", "Confirm", "Cancel", "Menu", "Action", "Party back", "Party forward", "Map",
@@ -109,6 +109,7 @@ final class TouchLayout {
             case BATTLE: return id == PAD || id == A || id == B || id == L || id == R || id == FAST || id == SYSTEM;
             case PANEL: return id == PAD || id == A || id == B || id == X || id == L || id == R;      // X: takes a button away under Controls
             case STATES: return id == PAD || id == A || id == B || id == X;                          // the save-state list: A loads, X saves
+            case GUIDE: return id == PAD || id == B || id == Y || id == L || id == R;                 // the Field Guide: Y zooms, L and R turn the page
             default: return true;
         }
     }
@@ -121,7 +122,7 @@ final class TouchLayout {
             case A: return state == DIALOGUE ? "Next" : state == FIELD ? "Talk" : state == UNKNOWN ? "OK" : state == STATES ? "Load" : "Select";
             case B: return state == FIELD ? "Run" : "Back";
             case X: return state == STATES ? "Save" : state == PANEL ? "X" : "Menu";
-            case Y: return "Action";
+            case Y: return state == GUIDE ? "Zoom" : "Action";
             case MAP: return state == UNKNOWN ? "START" : "Map";
             default: return "";
         }

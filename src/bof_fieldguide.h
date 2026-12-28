@@ -113,6 +113,7 @@ int  BofFieldGuideStatePreflight(const void *data, size_t size);
 /* UI side (src/bof_fieldguide_ui.c). */
 void BofFgUiRegister(void);
 void BofFgUiRequestOpen(void);
+int  BofFgUiIsOpen(void);
 void BofFgUiTestFrame(void);   /* BOF_FG_PUSH_KEYS test hook, once per real frame */
 /* SnesDesktopHostGame.secondary_view: the map in a second OS window when the Map window option is on. */
 struct SnesSecondaryView;

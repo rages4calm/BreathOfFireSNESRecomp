@@ -31,7 +31,7 @@ import org.libsdl.app.SDLActivity;
 final class TouchOverlay extends View {
     private static final int NAVY = 0xFF102131, RED = 0xFF8C0A0A, RED_LIT = 0xFFE70000, BLUE = 0xFF003184, GOLD = 0xFFC9A54C, GOLD_DARK = 0xFF735221,
             GOLD_LIT = 0xFFF3DB8B, WHITE = 0xFFF7F7E7, SILVER = 0xFFADADB5, GLOW = 0xFF4F86FF;
-    private static final int CMD_SETTINGS = 0, CMD_TURBO = 1, CMD_REWIND = 2, CMD_STATES = 3;
+    private static final int CMD_SETTINGS = 0, CMD_TURBO = 1, CMD_REWIND = 2, CMD_STATES = 3, CMD_GUIDE = 6;
     private static final int LIGHT = 1, FULL = 2;
     private static final int LABEL_BOTH = 0, LABEL_ICON = 1, LABEL_SNES = 2;
 
@@ -209,7 +209,7 @@ final class TouchOverlay extends View {
 
     /** A finger on the picture reaches SDL as an ordinary touch, in the picture's own coordinates. */
     private void pointer(Finger f, int action, float pressure) {
-        if (!tapMenus && state != TouchLayout.PANEL && state != TouchLayout.STATES) return;
+        if (!tapMenus && state != TouchLayout.PANEL && state != TouchLayout.STATES && state != TouchLayout.GUIDE) return;
         final View s = game.picture();
         if (s == null || s.getWidth() == 0 || s.getHeight() == 0) return;
         SDLActivity.onNativeTouch(f.device, f.id, action, (f.x - s.getLeft()) / s.getWidth(), (f.y - s.getTop()) / s.getHeight(), Math.min(1, pressure));
@@ -329,6 +329,7 @@ final class TouchOverlay extends View {
         if (!options) {
             row("Resume", null, this::closePanel, true);
             row("Settings", null, () -> command(CMD_SETTINGS));
+            row("Field Guide", null, () -> command(CMD_GUIDE));
             row("Save states", null, () -> command(CMD_STATES));
             if (rewind) row("Rewind", null, () -> command(CMD_REWIND));   // switched off in the launcher: no dead row
             row("Start button", null, () -> { closePanel(); startUntil = SystemClock.uptimeMillis() + 120; send(); });
@@ -539,13 +540,14 @@ final class TouchOverlay extends View {
                 }
                 for (int k = -1; k <= 1; k++) { c.drawLine(x - s * 0.3f, y + k * s * 0.65f, x + s * 0.95f, y + k * s * 0.65f, stroke); c.drawCircle(x - s * 0.85f, y + k * s * 0.65f, s * 0.15f, fill); }
                 break;
-            case TouchLayout.Y:                                         // spark
+            case TouchLayout.Y:                                         // spark; a lens in the Field Guide
+                if (state == TouchLayout.GUIDE) { c.drawCircle(x - s * 0.2f, y - s * 0.2f, s * 0.65f, stroke); c.drawLine(x + s * 0.28f, y + s * 0.28f, x + s * 0.9f, y + s * 0.9f, stroke); break; }
                 path.moveTo(x, y - s); path.quadTo(x + s * 0.14f, y - s * 0.14f, x + s, y); path.quadTo(x + s * 0.14f, y + s * 0.14f, x, y + s);
                 path.quadTo(x - s * 0.14f, y + s * 0.14f, x - s, y); path.quadTo(x - s * 0.14f, y - s * 0.14f, x, y - s); path.close(); c.drawPath(path, fill);
                 break;
             case TouchLayout.L: case TouchLayout.R: {                   // party order
                 final float d = id == TouchLayout.L ? -1 : 1;
-                c.drawCircle(x - d * s * 0.95f, y, s * 0.27f, fill); c.drawCircle(x - d * s * 0.2f, y, s * 0.27f, fill);
+                if (state != TouchLayout.GUIDE) { c.drawCircle(x - d * s * 0.95f, y, s * 0.27f, fill); c.drawCircle(x - d * s * 0.2f, y, s * 0.27f, fill); }
                 path.moveTo(x + d * s * 0.45f, y - s * 0.6f); path.lineTo(x + d * s * 1.1f, y); path.lineTo(x + d * s * 0.45f, y + s * 0.6f); c.drawPath(path, stroke);
                 break;
             }
