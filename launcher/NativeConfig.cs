@@ -41,7 +41,7 @@ public static class NativeConfig
         Bool("video.smooth", "Display", "Smooth the picture", "Graphics", "LinearFiltering", false,
             "Blends pixel edges when the picture is enlarged. Off keeps every pixel sharp."),
         Choice("video.vsync", "Display", "Vertical sync", "Graphics", "VSync", "1",
-            "Stops tearing. On a screen faster than 60 Hz it can add a very small delay, and with Smooth motion on it has no effect from 90 Hz up. With G-Sync or FreeSync, set Frame pacing to Variable refresh instead. Adaptive lets a late frame tear rather than stutter on a 60 Hz screen; on faster screens it is the same as On.",
+            "Stops tearing. Also works with Smooth motion on. On a screen faster than 60 Hz it can add a very small delay. With G-Sync or FreeSync, set Frame pacing to Variable refresh instead. Adaptive lets a late frame tear rather than stutter on a 60 Hz screen; on faster screens it is the same as On.",
             ("1", "On"), ("0", "Off"), ("adaptive", "Adaptive")),
         Bool("video.widescreen", "Display", "Widescreen", "Graphics", "Widescreen", true,
             "Shows more of the map at the sides instead of black bars. Choose the shape under \"Widescreen shape\". Also in the in-game settings."),

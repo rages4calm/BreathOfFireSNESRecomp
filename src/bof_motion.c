@@ -31,7 +31,7 @@
  *
  * Test aids (never saved): BOF_MOTION=0/1 overrides the option, BOF_MOTION_HZ=<hz> stands in for the display
  * refresh (headless runs have none), BOF_MOTION_K=<k> forces k, BOF_MOTION_VSYNC=0/1 forces
- * who paces, BOF_MOTION_WAIT=<ms> makes each frame wait while the display paces, BOF_MOTION_TEST=<dir> renders every shown
+ * who paces, BOF_MOTION_WAIT=<ms> makes each frame wait while the driver does, BOF_MOTION_TEST=<dir> renders every shown
  * field at alpha 0.5 and 1 and checks alpha 1 against the field (BOF_MOTION_TEST_FROM/_TO dump pictures).
  */
 #include "bof_motion.h"
@@ -43,6 +43,8 @@
 #include <time.h>
 
 #include "common_rtl.h"
+#include "config.h"
+#include "desktop/sdl_compat.h"
 #include "host_main.h"
 #include "host_paths.h"
 #include "snes/ppu.h"
@@ -211,11 +213,11 @@ int BofMotionSlotAnchors(const uint16_t *oam, int16_t ax[128], uint8_t owned[128
 }
 
 static void TestField(const SnesMotionRecord *r);
-static void WatchPace(void);
+static void TestWait(void);
 
 void BofMotionCapture(struct SnesMotionRecord *r)
 {
-    WatchPace();
+    TestWait();
     BofMotion *m = (BofMotion *)r->game;
     if (!m) return;
     m->map = W(0x0C8E);
@@ -388,39 +390,33 @@ double BofMotionPresentationHz(double refresh)
     return r >= 65 ? r : 0;   /* a 60 Hz screen already shows every frame once */
 }
 
-/* Who paces the pictures: the display (each one waits for its refresh, which is evenest) or the host's timer.
- * Waiting costs more than one refresh on some fast displays: a player's log at 200 Hz (RTX 4060 Ti)
- * shows about 20 ms a picture, so the game ran at 50 frames a second and its sound stuttered. So the display
- * paces only up to kVsyncMaxHz (measured even at 75 Hz), and only while the game keeps its speed that way. */
-enum { kVsyncMaxHz = 90, kPaceFrames = 60, kPaceStrikes = 2 };
-static int s_too_slow;    /* waiting for the display cost game speed: timer until the option is set again */
+/* Who paces the pictures: the display (each one waits for its refresh: the most even, and nothing tears) or the
+ * host's timer. The player's Vertical sync setting decides. Up to 0.3.43 the timer always did from 90 Hz up, so the
+ * setting did nothing there and the picture tore. The reason was a display where waiting costs more than one refresh:
+ * a player's log at 200 Hz (RTX 4060 Ti) shows about 20 ms a picture, so the game ran at 50 frames a second. The host
+ * watches the game's speed and turns to the timer by itself there (snesrecomp docs/SMOOTH_MOTION.md).
+ * Not with variable refresh, which wants each picture when it is due. Android never tears and has no such setting. */
+enum { kVsyncMaxHz = 90 };   /* Android */
 
 int BofMotionPresentationVsync(void)
 {
     if (!Active()) return 0;
     if (s_vsync_env >= 0) return s_vsync_env;
-    return Refresh() < kVsyncMaxHz && !s_too_slow;
+#ifdef __ANDROID__
+    return Refresh() < kVsyncMaxHz;
+#else
+    return g_config.vsync != kSnesVSync_Off && g_config.frame_pacing != kSnesFramePacing_Vrr;
+#endif
 }
 
-/* Once per game frame. Two windows of 60 frames in a row under 57 frames a second: stop waiting. A gap (a menu,
- * a pause, a window being dragged) starts over. */
-static void WatchPace(void)
+/* BOF_MOTION_WAIT, a display where waiting takes long: only while the driver really waits, so the host's change to
+ * the timer ends it. */
+static void TestWait(void)
 {
-    static double start, last;
-    static int frames, strikes;
-    if (!BofMotionPresentationVsync()) { frames = strikes = 0; last = 0; return; }
-    if (s_wait_env > 0) SleepMs(s_wait_env);   /* BOF_MOTION_WAIT: a display that makes every picture wait */
-    const double now = NowMs();
-    if (!(last > 0) || now - last > 250) { start = now; frames = strikes = 0; }
-    last = now;
-    if (now == start || ++frames < kPaceFrames) return;
-    strikes = (now - start) / frames > 1000.0 / 57 ? strikes + 1 : 0;
-    start = now;
-    frames = 0;
-    if (strikes < kPaceStrikes) return;
-    s_too_slow = 1;
-    fprintf(stderr, "[motion] waiting for the %.0f Hz display slowed the game; the timer paces the pictures now\n",
-            Refresh());
+#ifndef __ANDROID__
+    int interval = 0;
+    if (s_wait_env > 0 && SDL_GL_GetSwapInterval(&interval) && interval) SleepMs(s_wait_env);
+#endif
 }
 
 /* k from the refresh: the alpha grid is refresh / 60.0988 steps per frame. */
@@ -461,7 +457,6 @@ static void OptSet(void *ud, int value)
     (void)ud;
     if (value < 0 || value > 1) return;
     s_on = value;
-    s_too_slow = 0;
     ArmHooks(Active());
     snesrecomp_desktop_request_clock_reset();
     char path[1100];
