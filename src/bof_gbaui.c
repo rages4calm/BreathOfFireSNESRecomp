@@ -488,7 +488,15 @@ static void put_bar(const Canvas *cv, int x, int y, int base, unsigned cur, unsi
 static int portrait_id(unsigned blk)
 {
     const int id = g_ram[blk + 0x0E];
-    return id < 8 ? id : 0;   /* no GBA face: never expected, the block keeps its member's id */
+    return id < 11 ? id : 0;   /* 8-10: the three soldiers who join for a while; more has no face and is never expected */
+}
+
+/* Whether block k holds someone who fights: +$00 = 3 is the front row (1 the reserve, 0 nobody), and +$48 bit $40
+ * marks a member the story keeps elsewhere (Ryu in Nina's chapter), whose block stays among the first four (issue 43). */
+static int fights(int k)
+{
+    const unsigned blk = 0x1000u + (unsigned)k * 0xA0u;
+    return g_ram[blk] == 3 && !(g_ram[blk + 0x48] & 0x40);
 }
 
 static void draw_panel(const Canvas *cv, int x, int y, unsigned blk)
@@ -752,6 +760,32 @@ static void full_names(const Canvas *cv, const Ppu *ppu, const Win *w)
         }
 }
 
+/* The Definitive script's long spell names: its font packs several letters into one cell, which the GBA font has no
+ * match for, so a name was half in one font and half in the other (issue 43). The whole name is written in GBA letters,
+ * at a narrower pitch, in the name's eight cells. */
+static void long_spells(const Canvas *cv, const Ppu *ppu, const Win *w)
+{
+    static const struct { uint8_t code[8]; const char *name; } kLong[] = {
+        { { 0xD2, 0x85, 0xDE, 0xDF, 0xE0, 0xE1, 0xE2, 0x85 }, "Rejuvenate" }, { { 0xD2, 0x81, 0x67, 0x85, 0xC4, 0x85, 0x81, 0x84 }, "RaiseDead" },
+        { { 0xD2, 0x85, 0x93, 0x95, 0x92, 0x92, 0xE3, 0xE4 }, "Resurrect" },  { { 0xCC, 0x6B, 0x6C, 0x6D, 0xD0, 0x68, 0x69, 0x6A }, "LeechPower" },
+        { { 0xC6, 0xDC, 0xDD, 0x82, 0x8C, 0x81, 0x93, 0x94 }, "Fireblast" },  { { 0xCC, 0x89, 0x87, 0x88, 0x94, 0x8E, 0xE5, 0xE6 }, "Lightning" },
+    };
+    if (!s_english || !BofLangScript()) return;
+    for (int r = w->r0 + 1; r + 1 < w->r1; r++)
+        for (int c = w->c0 + 1; c + 7 < w->c1; c++)
+            for (size_t i = 0; i < sizeof kLong / sizeof kLong[0]; i++) {
+                int same = 1;
+                for (int k = 0; k < 8 && same; k++)
+                    same = tile_at(r, c + k) == s_ctop[kLong[i].code[k]] && tile_at(r + 1, c + k) == s_cbot[kLong[i].code[k]];
+                if (!same) continue;
+                const int n = (int)strlen(kLong[i].name), pitch = 64 / n, x = 8 * c, y = row_y(r);
+                const uint32_t ink = snes_ink(ppu, s_map[r][c], s_map[r + 1][c]);
+                gradient(cv, x, y, 64, 16);
+                for (int k = 0; k < n; k++) small_glyph(cv, gba_code((unsigned char)kLong[i].name[k]), x + pitch * k, y + 4, ink);
+                for (int k = 0; k < 8; k++) s_done[r][c + k] = s_done[r + 1][c + k] = 1;
+            }
+}
+
 /* Frame pieces no window was found from: a member box or a window with only a sliver showing beside another one. On the
  * box rows they are the box's (blacked out, as the box is); elsewhere they take the GBA's frame. */
 static void leftovers(const Canvas *cv, const Ppu *ppu, int box_r)
@@ -774,6 +808,7 @@ static void reskin_windows(const Canvas *cv, const Ppu *ppu, int hide_from_row)
         const Win *w = &s_wins[i];
         if (hide_from_row >= 0 && w->r0 >= hide_from_row) continue;
         full_names(cv, ppu, w);
+        long_spells(cv, ppu, w);
         for (int r = w->r0; r <= w->r1; r++)
             for (int c = w->c0; c <= w->c1; c++) reskin_cell(cv, ppu, r, c, w->r1);
     }
@@ -1078,7 +1113,7 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
         const int raised = state == kStateAlly ? g_ram[0x0F0A] : -1;
         for (int k = 0; k < 4; k++) {
             const unsigned blk = 0x1000u + (unsigned)k * 0xA0u;
-            if (g_ram[blk]) draw_panel(&cv, 16 + 56 * k, kPanelY - (k == raised ? 8 : 0), blk);
+            if (fights(k)) draw_panel(&cv, 16 + 56 * k, kPanelY - (k == raised ? 8 : 0), blk);
         }
         reskin_windows(&cv, ppu, strip_row);
         int m = g_ram[0x0F2B];
@@ -1126,7 +1161,7 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
             for (int k = 0; k < 4; k++) {
                 if (members[k] < 0) continue;
                 const unsigned blk = 0x1000u + (unsigned)members[k] * 0xA0u;
-                if (g_ram[blk]) draw_panel(&cv, 16 + 56 * k, panel_y, blk);
+                if (fights(members[k])) draw_panel(&cv, 16 + 56 * k, panel_y, blk);
             }
             drew = 1;
         }
@@ -1148,15 +1183,59 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
 
 /* The game's own faces in the windows of the action phase (the damage window's, issue 13), as in the menus: character
  * id n is tiles $280 + 16n on, 4x4. Drawn after the windows, so nothing covers them. */
+/* The soldiers who join for a while (ids 8-10) have no face slot of their own: the game puts them in Ox's, tiles
+ * $2B0-$2BF, and the second and third swap a few tiles for their own ones in Gobi's (issue 43; read from the map of the
+ * party list with each of them). Tile k (0-15) of soldier id's face. */
+static int soldier_tile(int id, int k)
+{
+    if (id == 9) return k == 9 ? 0x2C3 : k >= 12 && k <= 14 ? 0x2C0 + k - 12 : 0x2B0 + k;
+    if (id == 10) return k == 11 ? 0x2C8 : k >= 12 ? 0x2C4 + k - 12 : 0x2B0 + k;
+    return 0x2B0 + k;
+}
+
+/* Whether those tiles hold soldiers now: one is in the party, and Ox, who joins much later, is not. */
+static int soldiers_here(void)
+{
+    int soldier = 0;
+    for (unsigned b = 0x1000; b < 0x1500; b += 0xA0) {
+        if (!g_ram[b] || !g_ram[b + 0x4A]) continue;
+        if (g_ram[b + 0x0E] == 3) return 0;
+        if (g_ram[b + 0x0E] >= 8 && g_ram[b + 0x0E] <= 10) soldier = 1;
+    }
+    return soldier;
+}
+
+/* A soldier's face over cell (r, c) of a battle window: his id and the face's tile there, or 0. At least one more
+ * cell of the same face has to show; the one with the most cells in place is his. */
+static int battle_soldier(int r, int c, int *tile)
+{
+    const int t = s_map[r][c] & 0x3FF;
+    int best = 0, best_n = 1;
+    for (int id = 8; id <= 10; id++)
+        for (int k = 0; k < 16; k++) {
+            if (soldier_tile(id, k) != t) continue;
+            int n = 0;
+            for (int j = 0; j < 16; j++) n += tile_at(r - (k >> 2) + (j >> 2), c - (k & 3) + (j & 3)) == soldier_tile(id, j);
+            if (n > best_n) { best_n = n; best = id; *tile = k; }
+        }
+    return best;
+}
+
 static void battle_faces(const Canvas *cv)
 {
+    const int soldiers = soldiers_here();
     for (int r = 0; r < 32; r++)
         for (int c = 0; c < 32; c++) {
             /* cell by cell, so a face partly behind another window is the GBA's too; a face's cell has another one
              * of the same face beside it, above or below */
-            const int t = s_map[r][c] & 0x3FF, id = (t - 0x280) >> 4, tx = t & 3, ty = (t >> 2) & 3;
+            const int t = s_map[r][c] & 0x3FF;
+            int id = (t - 0x280) >> 4, tx = t & 3, ty = (t >> 2) & 3;
             if (t < 0x280 || id >= 8 || (s_map[r][c] & (kFlipH | kFlipV))) continue;
-            if (!(tx && tile_at(r, c - 1) == t - 1) && !(tx < 3 && tile_at(r, c + 1) == t + 1)
+            if (soldiers && t >= 0x2B0 && t <= 0x2C8) {
+                int k = 0;
+                if (!(id = battle_soldier(r, c, &k))) continue;
+                tx = k & 3; ty = k >> 2;
+            } else if (!(tx && tile_at(r, c - 1) == t - 1) && !(tx < 3 && tile_at(r, c + 1) == t + 1)
                 && !(ty && tile_at(r - 1, c) == t - 4) && !(ty < 3 && tile_at(r + 1, c) == t + 4)) continue;
             for (int y = 0; y < 8; y++)
                 for (int x = 0; x < 8; x++) plot(cv, 8 * c + x, row_y(r) + y, s_port_rgb[id][s_big[id][8 * ty + y][8 * tx + x]]);
@@ -1293,16 +1372,35 @@ static int face_hidden(const Ppu *ppu, int layer, int prio, int x, int y)
 }
 
 /* Character id of the face whose top-left cell is (col, row) of `layer`'s map, or -1. */
-static int face_at(const Ppu *ppu, int layer, int col, int row)
+static int face_at(const Ppu *ppu, int layer, int col, int row, int soldiers)
 {
     const uint16_t e0 = map_entry(ppu, layer, col, row);
     const int t0 = e0 & 0x3FF;
     if (t0 < kPortTile0 || t0 >= kPortTile0 + 16 * kPortIds || (t0 - kPortTile0) & 15 || (e0 & (kFlipH | kFlipV))) return -1;
+    if (soldiers && t0 == soldier_tile(8, 0)) {
+        for (int id = 8; id <= 10; id++) {
+            int k = 1;
+            while (k < 16 && map_entry(ppu, layer, col + (k & 3), row + (k >> 2)) == ((e0 & 0xFC00) | soldier_tile(id, k))) k++;
+            if (k == 16) return id;
+        }
+        return -1;
+    }
     for (int k = 1; k < 16; k++) {
         const uint16_t e = map_entry(ppu, layer, col + (k & 3), row + (k >> 2));
         if ((e & 0x3FF) != t0 + k || (e & 0xFC00) != (e0 & 0xFC00)) return -1;
     }
     return (t0 - kPortTile0) >> 4;
+}
+
+/* A shop darkens the faces of those who cannot wear the item, by a darker palette: the GBA's face follows. */
+static int face_dark(const Ppu *ppu, uint16_t e)
+{
+    int top = 0;
+    for (int i = 1; i < 16; i++) {
+        const uint16_t c = ppu->cgram[(((e >> 10) & 7) * 16 + i) & 0xFF];
+        for (int k = 0; k < 15; k += 5) if (((c >> k) & 31) > top) top = (c >> k) & 31;
+    }
+    return top < 20;
 }
 
 static int s_ports_logged = -1;
@@ -1316,6 +1414,7 @@ int BofGbaPortraitsDraw(uint32_t *px, int stride, int w, int h)
     const int fw = w / 2;
     cv.ox = fw > 256 ? 2 * ((fw - 256) / 2) : 0;
     s_mask_on = 0;
+    const int soldiers = soldiers_here();
     int drew = 0, found = 0;
     for (int layer = 0; layer < 2; layer++) {
         if (!(ppu->screenEnabled[0] & (1u << layer))) continue;
@@ -1324,16 +1423,17 @@ int BofGbaPortraitsDraw(uint32_t *px, int stride, int w, int h)
         for (int r = 0; r < 30; r++)
             for (int c = 0; c < 33; c++) {
                 const int col = ((hs >> 3) + c) & 63, row = (((vs + 1) >> 3) + r) & 63;
-                const int id = face_at(ppu, layer, col, row);
+                const int id = face_at(ppu, layer, col, row, soldiers);
                 if (id < 0) continue;
                 found |= 1 << id;
                 const int x0 = ((hs >> 3) + c) * 8 - hs, y0 = ((((vs + 1) >> 3) + r) * 8) - (vs + 1);
                 const int prio = (map_entry(ppu, layer, col, row) >> 13) & 1;
+                const uint32_t *pal = face_dark(ppu, map_entry(ppu, layer, col, row)) ? s_port_dim[id] : s_port_rgb[id];
                 for (int y = 0; y < 32; y++)
                     for (int x = 0; x < 32; x++) {
                         const int sx = x0 + x, sy = y0 + y;
                         if (sx < 0 || sx > 255 || sy < 0 || sy > 223 || face_hidden(ppu, layer, prio, sx, sy)) continue;
-                        plot(&cv, sx, sy, s_port_rgb[id][s_big[id][y][x]]);
+                        plot(&cv, sx, sy, pal[s_big[id][y][x]]);
                     }
                 drew = 1;
             }

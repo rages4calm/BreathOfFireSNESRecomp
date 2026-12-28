@@ -141,10 +141,24 @@ uint32 BofDefxExpPool(CpuState *cpu, uint32 pc24)
     return 0;
 }
 
-/* $83:D181, the award loop's end (Y = the share). Pool: every member in the party ends with the same total. */
+/* $83:D181, the award loop's end (Y = the share). Pool: every member in the party ends with the same total. Both: a
+ * member the story keeps elsewhere (+$48 bit $40: Ryu while Nina is on her own) has its EXP but no level-up window
+ * here (issue 43); it is taken off the list at $30 ($09 = its length; the entries are the blocks' +$0F), and levels up
+ * after its first battle back, as many times as its EXP allows. */
 uint32 BofDefxExpPoolEnd(CpuState *cpu, uint32 pc24)
 {
     (void)pc24;
+    if (s_opt[kSharedExp].value == 1 || s_opt[kSharedExp].value == 2) {
+        uint8 *const list = &cpu->ram[(uint16)(cpu->D + 0x30)], *const count = &cpu->ram[(uint16)(cpu->D + 0x09)];
+        int kept = 0;
+        for (int i = 0; i < *count && i < 8; i++) {
+            int away = 0;
+            for (unsigned b = 0x1000; b < 0x1500; b += 0xA0)
+                if (cpu->ram[b] && cpu->ram[b + 0x0F] == list[i] && (cpu->ram[b + 0x48] & 0x40)) away = 1;
+            if (!away) list[kept++] = list[i];
+        }
+        *count = (uint8)kept;
+    }
     if (s_opt[kSharedExp].value != 2) return 0;
     uint32 total = s_pool_max + cpu->Y;
     if (total > 9999999u) total = 9999999u;

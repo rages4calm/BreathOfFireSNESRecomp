@@ -157,7 +157,7 @@ static void recalc(const uint8_t *b, Stats *s)
  * 5 accessory; -1 cannot. */
 static int classify(uint16_t w, int id)
 {
-    if (id < 0 || id > 7 || !((w >> 8) & 0x0F)) return -1;
+    if (id < 0 || id > 10 || !((w >> 8) & 0x0F)) return -1;   /* the game's own mask table has the soldiers too */
     const uint8_t mask = rom(0x81959Fu)[id], *r = record(w);
     switch ((w >> 12) & 3) {
     case 0: return (r[8] & 0x10) || (r[0x0C] & mask) ? -1 : 5;
@@ -177,16 +177,19 @@ static int classify(uint16_t w, int id)
 
 typedef struct Member { unsigned block; int id; char name[5]; } Member;
 
-static int party(Member *out)
+/* present: only those who are with the party now; the story can keep a member elsewhere (+$48 bit $40: Ryu in Nina's
+ * chapter), whose gear still counts as owned. */
+static int party(Member *out, int present)
 {
     /* Every live member block, in block order. The roster at $5038 is not in block order (a Winlan save has roster
      * 02 08 09 00 0A with Ryu in block 0 and Nina in block 1), so the blocks are read directly: a block is a member
-     * when its id (+$0E) is a playable character (0-7), it has a level and a name, and that id is in the roster. */
+     * when its id (+$0E) is a playable character (0-7) or one of the soldiers who join for a while (8-10), it is in use
+     * (+$00), it has a level and a name, and that id is in the roster. */
     int n = 0, seen = 0;
     for (int i = 0; i < 8; i++) {
         const unsigned b = 0x1000 + i * 0xA0;
         const int id = g_ram[b + 0x0E];
-        if (id > 7 || (seen & 1 << id) || !g_ram[b + 0x4A]) continue;
+        if (id > 10 || !g_ram[b] || (seen & 1 << id) || !g_ram[b + 0x4A] || (present && (g_ram[b + 0x48] & 0x40))) continue;
         int joined = 0;
         for (int r = 0; r < 8 && g_ram[0x5038 + r] != 0xFF; r++) if (g_ram[0x5038 + r] == id) { joined = 1; break; }
         if (!joined) continue;
@@ -196,6 +199,7 @@ static int party(Member *out)
             const uint8_t c = g_ram[b + 0x40 + k];
             if (c >= 0xC1 && c <= 0xDA) out[n].name[k] = (char)('A' + c - 0xC1);
             else if (c >= 0x81 && c <= 0x9A) out[n].name[k] = (char)('A' + c - 0x81);
+            else if (c == '-' || (c >= '0' && c <= '9')) out[n].name[k] = (char)c;   /* Sr-1 */
             else break;
         }
         if (!k) continue;
@@ -257,7 +261,7 @@ static int wear(uint8_t *b, uint16_t w, int slot, int acc)
 static void build_compare(uint16_t w, Compare *c)
 {
     Member m[8];
-    const int n = party(m);
+    const int n = party(m, 1);
     int changed[kStatCount] = { 0 };
     c->rows = 0;
     for (int i = 0; i < n; i++) {
@@ -290,7 +294,7 @@ static void check_replica(void)
     if (s_checked_shop == g_ram[0x0E0E]) return;
     s_checked_shop = g_ram[0x0E0E];
     Member m[8];
-    const int n = party(m);
+    const int n = party(m, 1);
     int bad = 0;
     for (int i = 0; i < n; i++) {
         Stats a, b;
@@ -312,7 +316,7 @@ static void owned(uint16_t w, int *bag, int *stored)
     for (int i = 0; i < 64; i++) { const uint16_t v = rd16(0x5140 + i * 2); if ((v & 0x30FF) == key) *bag += (v >> 8) & 0x0F; }
     for (int i = 0; i < 127; i++) { const uint16_t v = rd16(0x5040 + i * 2); if ((v & 0x30FF) == key) *stored += (v >> 8) & 0x0F; }
     Member m[8];
-    const int n = party(m);
+    const int n = party(m, 0);
     for (int i = 0; i < n; i++)
         for (int o = 0x44; o <= 0x6E; o += 2)
             if ((o <= 0x46 || o >= 0x68) && rd16(m[i].block + o) == w) (*bag)++;

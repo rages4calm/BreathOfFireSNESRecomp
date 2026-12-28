@@ -135,10 +135,23 @@ void BofTouchAfterFrame(void)
 
 #define JAVA(ret, name) JNIEXPORT ret JNICALL Java_org_breathoffire_companion_GameActivity_##name
 
+/* The touch button named Menu is the SNES X. The game leaves X without a use until the player gives it one on its options
+ * page ($7E:500D, 0 in a new game), and only Select opens the menu; so while X has none, Menu presses Select (issue 42).
+ * Decided when the finger goes down, and kept until it leaves. */
+static uint32_t menu_button(uint32_t b)
+{
+    enum { kSelect = 0x004, kX = 0x200 };
+    static int down, as_select;
+    if (!(b & kX)) { down = as_select = 0; return b; }
+    if (!down) as_select = (atomic_load(&s_state) & kStateMask) == kField && !g_ram[0x500D];
+    down = 1;
+    return as_select ? (b & ~(uint32_t)kX) | kSelect : b;
+}
+
 JAVA(void, nativeButtons)(JNIEnv *env, jclass cls, jint buttons)
 {
     (void)env; (void)cls;
-    snesrecomp_android_input((uint32_t)buttons);
+    snesrecomp_android_input(menu_button((uint32_t)buttons));
 }
 
 JAVA(void, nativeCommand)(JNIEnv *env, jclass cls, jint which, jboolean down)
