@@ -1,0 +1,86 @@
+name: Something is wrong
+description: A crash, a wrong picture, a button that does nothing, or anything that does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Update first.** Many reported problems are already fixed in the [newest version](https://github.com/rages4calm/BreathOfFireSNESRecomp/releases).
+        Please report **one problem per issue**. "It does not work" is not enough to find the cause. Say what you did and what you saw.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number in the name of the file you downloaded, for example 0.3.42. "Latest" is not a version number.
+      placeholder: 0.3.42
+    validations:
+      required: true
+  - type: checkboxes
+    id: updated
+    attributes:
+      label: Newest version
+      options:
+        - label: I updated to the newest version for my system, and the problem still happens there.
+          required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - Android
+        - Linux
+        - Steam Deck
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: On Android, the phone, tablet or handheld and its Android version. On a computer, the system version and graphics card.
+      placeholder: "Samsung Galaxy S23, Android 14   /   Windows 11, RTX 3060"
+    validations:
+      required: true
+  - type: dropdown
+    id: controls
+    attributes:
+      label: How do you play?
+      options:
+        - Touch buttons on the screen
+        - Controller, or a handheld's own buttons
+        - Keyboard or mouse
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happens, and what did you expect?
+      placeholder: "When I tap the Menu button in town, nothing opens. I expected the game's menu."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      description: Step by step, with the place in the game and who is in the party.
+      placeholder: |
+        1. New game, first town (Drogen)
+        2. Walk outside
+        3. Tap Menu
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings you changed
+      description: Language or patch, GBA battle look or portraits, widescreen, Definitive options, cheats. Write "none" if you changed nothing.
+      placeholder: "GBA battle look on, 16:9, Definitive names"
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Picture
+      description: |
+        Drag a screenshot in here. For anything you can see on screen this helps the most.
+        You can also make a problem report: press F9 right after it happens, or pick "Report a problem" in the in-game settings. Send that zip to **chrono.trigger** on Discord in a private message and say so here. Please don't attach it to this public issue, and never upload a ROM.

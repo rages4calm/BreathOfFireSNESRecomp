@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Newest version (update first)
+    url: https://github.com/rages4calm/BreathOfFireSNESRecomp/releases
+    about: Many reported problems are already fixed. Update, then check whether it still happens.
+  - name: Questions and settings
+    url: https://github.com/rages4calm/BreathOfFireSNESRecomp#readme
+    about: The README answers the common questions and lists every option.

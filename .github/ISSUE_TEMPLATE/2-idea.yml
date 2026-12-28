@@ -1,0 +1,34 @@
+name: Idea
+description: Something you would like the game or the launcher to have
+labels: [enhancement]
+body:
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you ask
+      options:
+        - label: I looked through the in-game settings and the launcher of the newest version, and it is not there yet.
+          required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Any
+        - Windows
+        - Android
+        - Linux or Steam Deck
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: One idea per issue. Say what it should do and when you would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A picture, or a game that does it well (optional).
