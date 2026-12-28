@@ -187,7 +187,7 @@ public static class NativeConfig
             "Off: no random battles, for when you just want to get somewhere. Boss and story battles still happen. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("on", "On"), new ChoiceItem("off", "Off") }), "encounters.txt"),
         new(new("battle.encounter_rate", "Battles", "Encounter rate", OptionKind.Choice, OptionValue.From("1"),
-            "How often random battles come. 1x is the original. The first 9 steps after a battle stay safe. Also in the in-game settings; applies at once.",
+            "How often random battles come. 1x is the original, 1/4x a quarter as many. The first steps after a battle stay safe. Also in the in-game settings; applies at once.",
             Choices: Multipliers("0.25", "0.5", "1", "2", "4", "8", "16")), "encounter_rate.txt"),
         new(new("battle.speed", "Battles", "Battle speed", OptionKind.Choice, OptionValue.From("1"),
             "How fast attacks, spells and enemy turns play out. Battle menus and messages keep their normal speed, and nothing outside battles changes. The music follows Music while fast-forwarding, on the Game page. Also in the in-game settings; applies at once.",

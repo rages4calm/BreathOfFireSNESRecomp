@@ -6,8 +6,13 @@
  *
  * Encounter rate: after 9 steps the check rolls rate/64 per step ($80:CA13; row N of the bit table at $84:E000
  * has exactly N bits set). The rate (0..63) is in A at the two JSL sites, $8A:DE99 (the usual path) and
- * $8A:DEF8 (the $0C90 = 3 path). It is scaled there and clamped to 63. $80:CA13 itself is shared with other
- * code and is left alone.
+ * $8A:DEF8 (the $0C90 = 3 path). Above 1x it is scaled there and clamped to 63. $80:CA13 itself is shared with
+ * other code and is left alone.
+ *   Below 1x scaling the roll is not enough: the rate climbs with every 8 steps (table $81:FE7D), so a quarter of
+ * it gave only about 1.4 times the steps between battles (issue 37). Instead the check sees every 2nd or 4th step
+ * and the others end like Off, which stretches the whole wait, safe steps included, by exactly 2 or 4. The count
+ * is kept in $7E:1096, which the game never touches ($1092 is cleared with $1091), so save states, rewind and
+ * run-ahead carry it. While $1091 (no battles for some steps) runs, every step goes through and it lasts as ever.
  *
  * EXP and gold: $83:CFC9 scales the battle's pools and caps each at 9999, then stores gold (83:CFFA STX $0FB2)
  * and EXP (83:D057 STX $0FB0). The multiplier is applied to X at those two stores and capped at 9999 again,
@@ -57,7 +62,7 @@ static Option s_opt[kOptions] = {
       "Off: no random battles, for when you just want to get somewhere. Boss and story battles still happen.",
       kOnOff, kOnOffText, 2, 0 },
     { "encounter_rate.txt", "BOF_ENCOUNTER_RATE", "ENCOUNTER RATE",
-      "How often random battles come. 1X is the original. The first 9 steps after a battle stay safe.",
+      "How often random battles come. 1X is the original, 1/4X a quarter as many. The first steps after a battle stay safe.",
       kRateNames, kRateText, 7, 2 },
     { "exp.txt", "BOF_EXP", "EXP",
       "Multiplies the EXP from every battle. The game still caps a battle at 9999 (19999 with Definitive balance).",
@@ -108,17 +113,21 @@ static void opt_set(void *ud, int value)
 uint32 BofEncounterCheck(CpuState *cpu, uint32 pc24)
 {
     (void)cpu;
-    if (s_opt[kEnc].value != 1) return 0;
-    return (pc24 & 0xFF0000u) | 0xDE6Cu;   /* CLC; RTL: no battle this step */
+    const uint32 none = (pc24 & 0xFF0000u) | 0xDE6Cu;   /* CLC; RTL: no battle this step */
+    if (s_opt[kEnc].value == 1) return none;
+    const int q = kRateQuarters[s_opt[kRate].value];
+    if (q >= 4 || g_ram[0x1091]) return 0;
+    if (g_ram[0x1096] + 1 < 4 / q) { g_ram[0x1096]++; return none; }
+    g_ram[0x1096] = 0;
+    return 0;
 }
 
 uint32 BofEncounterRoll(CpuState *cpu, uint32 pc24)
 {
     (void)pc24;
     const int q = kRateQuarters[s_opt[kRate].value];
-    if (q == 4) return 0;
-    int rate = (cpu->A & 0xFF) * q;
-    rate = q < 4 ? (rate + 2) / 4 : rate / 4;
+    if (q <= 4) return 0;   /* slower rates: BofEncounterCheck */
+    int rate = (cpu->A & 0xFF) * q / 4;
     if (rate > 63) rate = 63;
     cpu->A = (uint16)((cpu->A & 0xFF00) | rate);
     return 0;
