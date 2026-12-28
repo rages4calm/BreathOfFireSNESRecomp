@@ -14,6 +14,8 @@ extern "C" {
 void BofGbaUiOnMachineReady(void);
 /* Nonzero while Battle UI is GBA and the GBA ROM is verified. */
 int BofGbaUiActive(void);
+/* The tile number of BG2 (the battle's windows) at a point of the 256x224 picture; 0 where there is none. */
+int BofGbaUiMapTile(int x, int y);
 /* The HUD draw element (snes_hud.h draw form): the panels over the battle strip. */
 int BofGbaUiDraw(uint32_t *px, int stride, int w, int h);
 /* The mouse's cells over the GBA command windows: the game's cursor index under (x, y) of the 256x224 picture, -1 for

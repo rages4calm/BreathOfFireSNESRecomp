@@ -116,6 +116,13 @@ static int hp_place(int n, int x, int y, int half, int tall)
     return y;
 }
 
+/* A window of the game (BG2, the only thing there in a battle) lies over field point x, y: the status screen. */
+static int window_at(int x, int y)
+{
+    if ((g_ppu->bgmode & 7) != 1 || x < 0 || x > 255 || y < 0 || y > 223) return 0;
+    return BofGbaUiMapTile(x, y) != 0;
+}
+
 static int draw_enemy_hp(uint32_t *px, int stride, int w, int h)
 {
     if (s_hp_mode == kHpOff || !(g_ram[0x0088] & 0x80) || !g_ppu || !BofHudPictureVisible()) return 0;
@@ -138,6 +145,7 @@ static int draw_enemy_hp(uint32_t *px, int stride, int w, int h)
         const int tw = 16 * (int)strlen(buf), numbers = s_hp_mode == kHpNumbers || unknown;
         const int bw = 28, bx = ax - bw / 2, half = numbers && tw / 2 > bw ? tw / 4 + 1 : bw / 2 + 1;
         const int by = hp_place(n, ax, ay + 3 > 140 ? 140 : ay + 3, half, numbers ? 13 : 5);
+        if (window_at(ax, by) || window_at(ax, by + 6)) continue;
         /* canvas: 2x the field */
         snes_ovl_fill_rect(px, stride, h, ox + 2 * bx - 2, 2 * by - 2, 2 * bw + 4, 8, 0xE0101018u);
         if (!unknown) {
