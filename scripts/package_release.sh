@@ -23,6 +23,14 @@ EXE="$BUILD/BreathOfFireSNESRecomp.exe"
 : "${BOF_ROM:?set BOF_ROM to your Breath of Fire (USA) ROM; it is read, never copied}"
 [ -f "$EXE" ] || { echo "no $EXE: build the game first" >&2; exit 1; }
 grep -q '^SNESRECOMP_BUILD_PROFILE:STRING=release' "$BUILD/CMakeCache.txt" || { echo "$BUILD is a quick test build (-O1): configure it with -DSNESRECOMP_BUILD_PROFILE=release" >&2; exit 1; }
+# Release builds are trained on real play (tools/pgo/train.py). A profile belongs to one generated C.
+PGO="$(sed -n 's/^SNESRECOMP_PGO:STRING=//p' "$BUILD/CMakeCache.txt")"
+if [ -z "$PGO" ]; then
+  [ "${ALLOW_NO_PGO:-}" = 1 ] || { echo "$BUILD is built without a profile: see tools/pgo/train.py, or set ALLOW_NO_PGO=1" >&2; exit 1; }
+elif [ "$PGO" = GENERATE ]; then echo "$BUILD is the slow training build: package the one built from its profile" >&2; exit 1
+elif [ ! -f "$PGO" ] || [ -n "$(find src/gen -name '*.c' -newer "$PGO" -print -quit)" ] || [ "$PGO" -nt "$EXE" ]; then
+  echo "the profile $PGO is missing, older than the generated C or newer than the game: train and build again (tools/pgo/train.py)" >&2; exit 1
+fi
 
 STAGE="$ROOT/dist/$NAME"
 rm -rf "$STAGE" "dist/$NAME.zip" "dist/$NAME.zip.sha256"

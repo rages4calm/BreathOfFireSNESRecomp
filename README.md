@@ -414,6 +414,11 @@ made with `BOF_ROM=/path/to/rom scripts/package_release.sh`, which writes
 `dist/breathoffire-<version>-windows-x64.zip`, its `.sha256`, and
 `recomplauncher.json` for RecompLauncher.
 
+Release builds are trained on real play first (`tools/pgo/train.py` has the
+steps): measured on walks and battles outside the training, the same pictures
+for about 17% less processor time. Train again after each regen; the packaging
+script refuses an outdated profile. Only the Windows build has been measured.
+
 ## Run
 
 ```sh
