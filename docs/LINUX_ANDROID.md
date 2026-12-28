@@ -14,9 +14,10 @@ The newest Android file is in [**0.3.37**](https://github.com/rages4calm/BreathO
 
 **Touch controls.** The buttons say what they do and change with the situation: **Talk** in town becomes
 **Select** or **OK** in menus, and **Run** becomes **Back**. On the title screen the
-Map button is a red **START**: press it to begin. The stick is a floating one: put your thumb down near it and push. Hold the
+Map button is a red **START**: press it to begin. While you walk around it opens the
+Field Guide's map. The stick is a floating one: put your thumb down near it and push. Hold the
 phone upright for the game on top and the controls below, or sideways for the whole screen. The **…** button opens
-the pause panel: settings, save states, rewind, the SNES Start button, touch options (size, vibration and more) and
+the pause panel: settings, the Field Guide, save states, rewind, the SNES Start and Select buttons, touch options (size, vibration and more) and
 **Move buttons**, where you drag each button where you want it. The controls fade when unused, and vanish when you
 press a button on a connected controller; touch the screen to bring them back.
 

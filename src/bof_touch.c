@@ -37,12 +37,12 @@
 
 enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5, kStates = 6, kGuide = 7 };
 enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400, kAskLoad = 0x800, kAskSave = 0x1000 };
-enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdKeys, kCmdGuide = kCmdKeys };   /* up to kCmdKeys: sent as a key */
+enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdKeys, kCmdGuide = kCmdKeys, kCmdMap };   /* up to kCmdKeys: sent as a key */
 
 static _Atomic uint32_t s_state;
 static _Atomic int s_key[kCmdKeys];   /* SDL keycode, 0 = the player unbound it */
 static _Atomic int s_mod[kCmdKeys];   /* and the modifier held with it (saving is Shift+F1) */
-static _Atomic int s_guide;            /* the pause panel's Field Guide row: opened on the game thread */
+static _Atomic int s_guide;            /* 1 = the pause panel's Field Guide row, 2 = the Map button: opened on the game thread */
 
 /* Back buttons of a handheld (KEYCODE_BUTTON_C and _Z), which SDL gives no gamepad name: config.ini [Controller]
  * ExtraButtonC / ExtraButtonZ = a host command, written by the Companion. A command index + 1; 0 = the button does nothing. */
@@ -123,8 +123,9 @@ void BofTouchAfterFrame(void)
     if (SDL_HasGamepad()) s |= kController;
     if (snes_rewind_enabled()) s |= kRewind;   /* off: the pause panel leaves its Rewind row out */
     atomic_store(&s_state, s | kReady);
-    if (atomic_exchange(&s_guide, 0)) {
-        if (BofFgFreeField()) BofFgUiRequestOpen();
+    const int guide = atomic_exchange(&s_guide, 0);
+    if (guide) {
+        if (BofFgFreeField()) { if (guide == 2) BofFgUiRequestMap(); else BofFgUiRequestOpen(); }
         else snes_osd_push("The Field Guide opens while you walk around", 0);
     }
     /* The engine buffers the log; Android ends an app without warning, so write it out once a second. */
@@ -143,7 +144,7 @@ JAVA(void, nativeButtons)(JNIEnv *env, jclass cls, jint buttons)
 JAVA(void, nativeCommand)(JNIEnv *env, jclass cls, jint which, jboolean down)
 {
     (void)env; (void)cls;
-    if (which == kCmdGuide) { if (down) atomic_store(&s_guide, 1); return; }
+    if (which == kCmdGuide || which == kCmdMap) { if (down) atomic_store(&s_guide, which == kCmdMap ? 2 : 1); return; }
     if (which < 0 || which >= kCmdKeys) return;
     const int key = atomic_load(&s_key[which]);
     if (!key || !g_window) return;

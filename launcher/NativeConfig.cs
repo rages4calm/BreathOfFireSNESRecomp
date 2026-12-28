@@ -170,7 +170,7 @@ public static class NativeConfig
     /// <summary>Battle options from src/bof_assist.c: each is one word in its own file beside the game.</summary>
     private sealed record WordOption(OptionDefinition Option, string File);
 
-    private static ChoiceItem[] Multipliers(params string[] values) => values.Select(v => new ChoiceItem(v, v switch { "0.25" => "1/4x", "0.5" => "1/2x", _ => v + "x" })).ToArray();
+    private static ChoiceItem[] Multipliers(params string[] values) => values.Select(v => new ChoiceItem(v, v switch { "0.25" => "1/4x", "0.5" => "1/2x", "max" => "Max", _ => v + "x" })).ToArray();
 
     private static readonly WordOption[] Assists =
     {
@@ -193,14 +193,20 @@ public static class NativeConfig
             "How fast attacks, spells and enemy turns play out. Battle menus and messages keep their normal speed, and nothing outside battles changes. The music follows Music while fast-forwarding, on the Game page. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("1", "Normal"), new ChoiceItem("2", "2x"), new ChoiceItem("3", "3x"), new ChoiceItem("4", "4x") }), "battle_speed.txt"),
         new(new("battle.exp", "Battles", "EXP multiplier", OptionKind.Choice, OptionValue.From("1"),
-            "Multiplies the EXP from every battle (the GBA version gives 2x). The game still caps one battle at 9999 (19999 with Definitive balance on). Also in the in-game settings; applies at once.",
-            Choices: Multipliers("1", "2", "3", "4", "8", "16")), "exp.txt"),
+            "Multiplies the EXP from every battle (the GBA version gives 2x). Max: every battle gives the most the game allows, 9999 (19999 with Definitive balance on). Also in the in-game settings; applies at once.",
+            Choices: Multipliers("1", "2", "3", "4", "8", "16", "max")), "exp.txt"),
         new(new("battle.gold", "Battles", "Gold multiplier", OptionKind.Choice, OptionValue.From("1"),
             "Multiplies the gold from every battle (the GBA version gives 3x). The game still caps one battle at 9999. Also in the in-game settings; applies at once.",
             Choices: Multipliers("1", "2", "3", "4", "8", "16")), "gold.txt"),
         new(new("battle.drops", "Battles", "Drop rate multiplier", OptionKind.Choice, OptionValue.From("1"),
             "Multiplies the chance that an enemy leaves an item. 1x is the original, from under 1% to about 13%. Still only the last enemy defeated in a battle can leave one, and its rare item stays the rarer of the two. The Field Guide shows the chances with this counted in. Also in the in-game settings; applies at once.",
             Choices: Multipliers("1", "2", "3", "4", "8", "16")), "drop_rate.txt"),
+        new(new("battle.god_mode", "Battles", "God mode", OptionKind.Choice, OptionValue.From("off"),
+            "A cheat: nothing hurts the party, and HP and AP are always full, in battle and outside. Sleep and the like still work. It does nothing in the fight the story needs you to lose. Also in the in-game settings; applies at once.",
+            Choices: new[] { new ChoiceItem("off", "Off"), new ChoiceItem("on", "On") }), "god_mode.txt"),
+        new(new("battle.max_stats", "Battles", "Max stats", OptionKind.Choice, OptionValue.From("off"),
+            "A cheat: everyone in the party has the highest ATK, DEF, ACT, INT and FATE. HP and AP stay as they are. Off gives your own stats back. Also in the in-game settings; applies at once.",
+            Choices: new[] { new ChoiceItem("off", "Off"), new ChoiceItem("on", "On") }), "max_stats.txt"),
         new(new("game.ff_music", "Game", "Music while fast-forwarding", OptionKind.Choice, OptionValue.From("normal"),
             "Normal tempo: music and sound effects keep their own speed, with no gaps, while the game runs fast; a new song starts as the game reaches it. Sped up: the original sound, chopped up at speed. Mute: silence while you fast-forward. Also in the in-game settings; applies at once.",
             Choices: new[] { new ChoiceItem("normal", "Normal tempo"), new ChoiceItem("original", "Sped up (original)"), new ChoiceItem("mute", "Mute") }), "ff_music.txt"),

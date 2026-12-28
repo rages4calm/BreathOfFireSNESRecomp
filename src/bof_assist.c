@@ -23,10 +23,25 @@
  * accessory that sets $0FBC bit 7) is not above the enemy's chance byte ($81:F38F), so chance + 1 of 256. The chance
  * is scaled in A at the compare, $84:C1E1. Which of its two items drops (14/16 or 2/16) is a second roll, untouched.
  *
+ * EXP on MAX gives the cap itself for every battle that gives any EXP.
+ *
+ * God mode, before each real frame (as the bag sort, so rewind, run-ahead and save states agree):
+ *   $0F14 is the damage waiting to come off a target's HP, $0F1E that target's block and $0F17 what kind it is ($83:C4C4,
+ *   the routine that drains it). It is set at least a frame before the drain starts. For a member it is cleared there, so
+ *   the number still shows ($0F3A) and the HP stays. HP (+$4E) and AP (+$52) of everyone who is up are then filled in to
+ *   +$4C and +$50, in the field too: poison, the cost of spells, and attacks that write HP themselves ($83:DD04).
+ *   The two Wizards the story sends to beat Nina (enemies 2 and 3, 65535 HP) have to win, so there nothing is changed.
+ *
+ * Max stats: ATK and DEF at the caps in force, INT, ACT and FATE 255, and MAG as $80:DE02 works it out from them, never
+ * lowering one (dragons and ATK-Up go higher). Only the worked-out numbers are written: the members' own stats at
+ * +$57..$5C are left alone, so off works them out again (BofDeBalanceRequestRecalc), and so does loading a save.
+ *
  * Each choice is kept in its own file beside the executable and applies at once. mod_hooks in
  * recomp/bank0a.cfg and recomp/bank03.cfg. */
 #include "bof_assist.h"
 #include "bof_debalance.h"
+#include "bof_defx.h"
+#include "bof_stats.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,9 +69,13 @@ static const char *const kRateText[] = { "1/4X", "1/2X", "1X", "2X", "4X", "8X",
 static const int kRateQuarters[] = { 1, 2, 4, 8, 16, 32, 64 };
 static const char *const kMulNames[] = { "1", "2", "3", "4", "8", "16" };
 static const char *const kMulText[] = { "1X", "2X", "3X", "4X", "8X", "16X" };
-static const unsigned kMul[] = { 1, 2, 3, 4, 8, 16 };   /* the GBA version gives 2x EXP and 3x gold */
+static const char *const kExpNames[] = { "1", "2", "3", "4", "8", "16", "max" };
+static const char *const kExpText[] = { "1X", "2X", "3X", "4X", "8X", "16X", "MAX" };
+static const unsigned kMul[] = { 1, 2, 3, 4, 8, 16, 0 };   /* 0: the cap. The GBA version gives 2x EXP and 3x gold */
+static const char *const kOffOn[] = { "off", "on" };
+static const char *const kOffOnText[] = { "OFF", "ON" };
 
-enum { kEnc, kRate, kExp, kGold, kDrop, kOptions };
+enum { kEnc, kRate, kExp, kGold, kDrop, kGod, kMaxStats, kOptions };
 static Option s_opt[kOptions] = {
     { "encounters.txt", "BOF_ENCOUNTERS", "ENCOUNTERS",
       "Off: no random battles, for when you just want to get somewhere. Boss and story battles still happen.",
@@ -65,14 +84,20 @@ static Option s_opt[kOptions] = {
       "How often random battles come. 1X is the original, 1/4X a quarter as many. The first steps after a battle stay safe.",
       kRateNames, kRateText, 7, 2 },
     { "exp.txt", "BOF_EXP", "EXP",
-      "Multiplies the EXP from every battle. The game still caps a battle at 9999 (19999 with Definitive balance).",
-      kMulNames, kMulText, 6, 0 },
+      "Multiplies the EXP from every battle. MAX: always the most a battle can give, 9999 (19999 with Definitive balance).",
+      kExpNames, kExpText, 7, 0 },
     { "gold.txt", "BOF_GOLD", "GOLD",
       "Multiplies the gold from every battle. The game still caps a battle at 9999.",
       kMulNames, kMulText, 6, 0 },
     { "drop_rate.txt", "BOF_DROP_RATE", "DROP RATE",
       "How often enemies leave an item. Still only the last enemy defeated in a battle can. Rare items stay the rarer of the two.",
       kMulNames, kMulText, 6, 0 },
+    { "god_mode.txt", "BOF_GOD_MODE", "GOD MODE",
+      "A cheat: nothing hurts the party, and HP and AP are always full. Sleep and the like still work. Does nothing in the fight the story needs you to lose.",
+      kOffOn, kOffOnText, 2, 0 },
+    { "max_stats.txt", "BOF_MAX_STATS", "MAX STATS",
+      "A cheat: everyone has the highest ATK, DEF, ACT, INT and FATE. HP and AP stay as they are. Off gives your own stats back.",
+      kOffOn, kOffOnText, 2, 0 },
 };
 
 static int name_index(const Option *o, const char *word)
@@ -102,6 +127,7 @@ static void opt_set(void *ud, int value)
     Option *o = (Option *)ud;
     if (value < 0 || value >= o->count) return;
     o->value = value;
+    if (o == &s_opt[kMaxStats] && !value) BofDeBalanceRequestRecalc();
     char path[1024];
     if (!snesrecomp_exe_dir_path(o->file, path, sizeof path)) return;
     FILE *f = fopen(path, "wb");
@@ -136,6 +162,7 @@ uint32 BofEncounterRoll(CpuState *cpu, uint32 pc24)
 static uint16 scaled(uint16 x, int mul_index, unsigned cap)
 {
     const unsigned v = x * kMul[mul_index];
+    if (!kMul[mul_index]) return (uint16)(x ? cap : 0);
     return (uint16)(v > cap ? cap : v);
 }
 
@@ -147,7 +174,47 @@ static unsigned exp_cap(void)
     return BofDeBalanceOp(0x83D054u, &v) ? v : 9999u;
 }
 
-int BofAssistRewardsMultiplied(void) { return s_opt[kExp].value != 0 || s_opt[kGold].value != 0 || s_opt[kDrop].value != 0; }
+int BofAssistRewardsMultiplied(void)
+{
+    return s_opt[kExp].value != 0 || s_opt[kGold].value != 0 || s_opt[kDrop].value != 0 || s_opt[kGod].value != 0 || s_opt[kMaxStats].value != 0;
+}
+
+/* ---- cheats ------------------------------------------------------------------------------------------------ */
+
+enum { kMembers = 0x1000, kMember = 0xA0, kMembersEnd = 0x1500, kEnemies = 0x1580, kEnemy = 0x80, kEnemiesEnd = 0x1980 };
+
+static unsigned rd16(unsigned a) { return g_ram[a] | g_ram[a + 1] << 8; }
+static void wr16(unsigned a, unsigned v) { g_ram[a] = (uint8)v; g_ram[a + 1] = (uint8)(v >> 8); }
+static void raise16(unsigned a, unsigned v) { if (rd16(a) < v) wr16(a, v); }
+
+static int must_lose(void)
+{
+    for (unsigned e = kEnemies; e < kEnemiesEnd; e += kEnemy)
+        if (g_ram[e] && (g_ram[e + 0x0E] == 2 || g_ram[e + 0x0E] == 3) && rd16(e + 0x4C) == 0xFFFF) return 1;
+    return 0;
+}
+
+void BofAssistBeforeFrame(void)
+{
+    if ((!s_opt[kGod].value && !s_opt[kMaxStats].value) || !BofStatsInGame()) return;
+    const int battle = (g_ram[0x0088] & 0x80) != 0;
+    const int god = s_opt[kGod].value && !(battle && must_lose());
+    if (god && battle && !g_ram[0x0F17]) {
+        const unsigned target = rd16(0x0F1E);
+        if (target >= kMembers && target < kMembersEnd) wr16(0x0F14, 0);
+    }
+    for (unsigned b = kMembers; b < kMembersEnd; b += kMember) {
+        const unsigned hp = rd16(b + 0x4C), ap = rd16(b + 0x50);
+        if (g_ram[b + 0x0E] > 7 || !g_ram[b + 0x4A] || !hp || hp > 999 || ap > 999) continue;   /* not a member's block */
+        if (god && !(g_ram[b + 0x49] & 0x80)) { wr16(b + 0x4E, hp); wr16(b + 0x52, ap); }
+        if (s_opt[kMaxStats].value) {
+            raise16(b + 0x5D, BofDefxUncapOn() ? 999 : 511);
+            raise16(b + 0x5F, BofDefxDefCap());
+            g_ram[b + 0x61] = g_ram[b + 0x62] = g_ram[b + 0x63] = 255;
+            g_ram[b + 0x5B] = (255 >> 1) + (255 >> 2) + (255 >> 2);
+        }
+    }
+}
 
 unsigned BofAssistDropChance(unsigned chance256)
 {

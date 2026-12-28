@@ -128,8 +128,15 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); }
 
+    /** SDL asks for a normal window once as it starts, after onCreate: on Android 10 and older that brings the status
+     *  bar back over the top of the picture, for good. Called by the overlay's poll. */
+    void keepFullScreen() {
+        if ((getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN) != 0) immersive();
+    }
+
     @SuppressWarnings("deprecation")
     private void immersive() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             final android.view.WindowInsetsController c = getWindow().getInsetsController();

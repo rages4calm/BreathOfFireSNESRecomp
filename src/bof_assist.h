@@ -3,9 +3,10 @@
 
 #include "mod_hook.h"
 
-/* Encounters on/off, encounter rate, EXP, gold and drop rate multipliers (src/bof_assist.c). */
+/* Encounters on/off, encounter rate, EXP, gold and drop rate multipliers, god mode and max stats (src/bof_assist.c). */
 void BofAssistOnMachineReady(void);
-/* Nonzero while an EXP, gold or drop rate multiplier is on (lifetime stats mark those battles). */
+void BofAssistBeforeFrame(void);    /* the two cheats; after the stat recalc */
+/* Nonzero while an EXP, gold or drop rate multiplier or a cheat is on (lifetime stats mark those battles). */
 int BofAssistRewardsMultiplied(void);
 /* An enemy's drop chance (of 256) with the drop rate setting applied. */
 unsigned BofAssistDropChance(unsigned chance256);

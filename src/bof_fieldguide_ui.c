@@ -785,6 +785,14 @@ static void ui_mouse(const SnesOverlayMouse *m)
 }
 
 void BofFgUiRequestOpen(void) { s_request = 1; }
+void BofFgUiRequestMap(void)
+{
+    int map = 0, kind = 0;
+    unsigned x, y;
+    const int page = BofFgHere(&map, &kind, &x, &y) && map == 0 ? kPageWorld : kPageMap;
+    if (s_page != page) { s_page = page; s_zoom = 0; }
+    s_request = 1;
+}
 
 void BofFgUiRegister(void)
 {

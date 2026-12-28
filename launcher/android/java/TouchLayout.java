@@ -134,11 +134,11 @@ final class TouchLayout {
         }
     }
 
-    /** The title and the opening take Start and nothing else; Select has no use there. */
+    /** The title and the opening take Start there. In the field the button opens the Field Guide's map, which is no SNES button. */
     static int bits(int id, int state) {
         switch (id) {
             case A: return SNES_A; case B: return SNES_B; case X: return SNES_X; case Y: return SNES_Y;
-            case L: return SNES_L; case R: return SNES_R; case MAP: return state == UNKNOWN ? SNES_START : SNES_SELECT; default: return 0;
+            case L: return SNES_L; case R: return SNES_R; case MAP: return state == UNKNOWN ? SNES_START : 0; default: return 0;
         }
     }
 

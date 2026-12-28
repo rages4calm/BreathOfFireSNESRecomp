@@ -291,7 +291,7 @@ the game is in the download or this repository. Other regions and hacked ROMs ar
 is built from the USA cartridge's code.
 
 **Are there cheats?** There are no Game Genie or Action Replay codes (they patch the original code, which no
-longer runs here). The same jobs are done by settings: **EXP and gold up to 16x**, **random battles off** or an
+longer runs here). The same jobs are done by settings: **God mode**, **Max stats**, **EXP up to the maximum**, **gold up to 16x**, **random battles off** or an
 **encounter rate** from 1/4x to 16x, **uncapped damage and stats**, **Shared EXP**, a **full 64-slot bag**,
 **save states anywhere** and **fast-forward**. All are off by default.
 

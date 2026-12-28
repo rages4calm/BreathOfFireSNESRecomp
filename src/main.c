@@ -177,6 +177,7 @@ static void BofBeforeRunFrame(void)
     BofGameDataBeforeFrame();
     BofBattleSpeedBeforeFrame();
     BofDeBalanceBeforeFrame();   /* the members' stats after the Definitive balance changes (src/bof_debalance.c) */
+    BofAssistBeforeFrame();      /* god mode and max stats (src/bof_assist.c) */
 }
 
 static void BofOnShutdown(void)

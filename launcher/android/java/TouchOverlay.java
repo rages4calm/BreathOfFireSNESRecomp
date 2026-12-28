@@ -31,7 +31,7 @@ import org.libsdl.app.SDLActivity;
 final class TouchOverlay extends View {
     private static final int NAVY = 0xFF102131, RED = 0xFF8C0A0A, RED_LIT = 0xFFE70000, BLUE = 0xFF003184, GOLD = 0xFFC9A54C, GOLD_DARK = 0xFF735221,
             GOLD_LIT = 0xFFF3DB8B, WHITE = 0xFFF7F7E7, SILVER = 0xFFADADB5, GLOW = 0xFF4F86FF;
-    private static final int CMD_SETTINGS = 0, CMD_TURBO = 1, CMD_REWIND = 2, CMD_STATES = 3, CMD_GUIDE = 6;
+    private static final int CMD_SETTINGS = 0, CMD_TURBO = 1, CMD_REWIND = 2, CMD_STATES = 3, CMD_GUIDE = 6, CMD_MAP = 7;
     private static final int LIGHT = 1, FULL = 2;
     private static final int LABEL_BOTH = 0, LABEL_ICON = 1, LABEL_SNES = 2;
 
@@ -238,6 +238,7 @@ final class TouchOverlay extends View {
             else if (!turboHeld || SystemClock.uptimeMillis() - turboDown > 350) stopTurbo();
         }
         if (i.id == TouchLayout.SYSTEM && !down) openPanel();
+        if (i.id == TouchLayout.MAP && !down && mapBits == 0 && state == TouchLayout.FIELD) GameActivity.nativeCommand(CMD_MAP, true);
     }
     private long turboDown, padGraceUntil;
     private void stopTurbo() { if (turbo) { turbo = false; GameActivity.nativeCommand(CMD_TURBO, false); } }
@@ -255,11 +256,13 @@ final class TouchOverlay extends View {
         if (running) b |= TouchLayout.SNES_B;
         if (SystemClock.uptimeMillis() < tapUntil) b |= tapButtons;
         if (panel || editing) b = 0;
-        if (startUntil > SystemClock.uptimeMillis()) b |= TouchLayout.SNES_START;
+        if (startUntil > SystemClock.uptimeMillis()) b |= startButton;
         if (b != sent && ready) { sent = b; GameActivity.nativeButtons(b); }
     }
-    private long startUntil;
-    private int mapBits;          // Start or Select, as it was when the finger went down
+    private long startUntil;      // the panel's Start and Select rows: a short press
+    private int startButton;
+    private int mapBits;          // Start, or 0 for the map, as it was when the finger went down
+    private void brief(int button) { closePanel(); startButton = button; startUntil = SystemClock.uptimeMillis() + 120; send(); }
 
     void releaseAll() {
         for (int i = 0; i < fingers.size(); i++) if (fingers.valueAt(i).picture) pointer(fingers.valueAt(i), MotionEvent.ACTION_UP, 0);
@@ -294,6 +297,7 @@ final class TouchOverlay extends View {
                 invalidate();
             }
             send();
+            game.keepFullScreen();
             postDelayed(this, 33);
         }
     };
@@ -334,7 +338,8 @@ final class TouchOverlay extends View {
             row("Field Guide", null, () -> command(CMD_GUIDE));
             row("Save states", null, () -> command(CMD_STATES));
             if (rewind) row("Rewind", null, () -> command(CMD_REWIND));   // switched off in the launcher: no dead row
-            row("Start button", null, () -> { closePanel(); startUntil = SystemClock.uptimeMillis() + 120; send(); });
+            row("Start button", null, () -> brief(TouchLayout.SNES_START));
+            row("Select button", null, () -> brief(TouchLayout.SNES_SELECT));
             row("Touch controls", null, () -> { options = true; buildPanel(); invalidate(); });
             row("Move buttons", null, this::startEditing);
             row(confirmQuit ? "Tap again to quit" : "Quit game", null, () -> {
@@ -493,7 +498,7 @@ final class TouchOverlay extends View {
         final boolean start = i.id == TouchLayout.MAP && state == TouchLayout.UNKNOWN, face = TouchLayout.isFace(i.id);
         drawTile(c, i.cx, i.cy, hw, hh, i.id == TouchLayout.A || start ? RED : i.id == TouchLayout.SYSTEM ? NAVY : BLUE, a, p);
         final String letters = i.id == TouchLayout.A ? "A" : i.id == TouchLayout.B ? "B" : i.id == TouchLayout.X ? "X" : i.id == TouchLayout.Y ? "Y"
-                : i.id == TouchLayout.L ? "L" : i.id == TouchLayout.R ? "R" : i.id == TouchLayout.MAP ? start ? "START" : "SELECT" : null;
+                : i.id == TouchLayout.L ? "L" : i.id == TouchLayout.R ? "R" : i.id == TouchLayout.MAP ? start ? "START" : "MAP" : null;
         if ((labels == LABEL_SNES || start) && letters != null) {
             text.setTextSize(Math.min(hh * 0.9f, hw * (letters.length() > 1 ? 0.42f : 0.9f))); text.setColor(alpha(WHITE, a));
             c.drawText(letters, i.cx, i.cy - (text.ascent() + text.descent()) / 2, text); return;

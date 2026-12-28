@@ -27,7 +27,7 @@ public final class TouchLayoutTest {
         check(TouchLayout.direction(3, 3, 10, TouchLayout.UP) == 0, "dead zone");
         check(TouchLayout.direction(50, 55, 10, TouchLayout.RIGHT) == TouchLayout.RIGHT && TouchLayout.direction(50, 80, 10, TouchLayout.RIGHT) == TouchLayout.DOWN, "resistance at the border");
         check(!TouchLayout.shownIn(TouchLayout.X, TouchLayout.BATTLE) && TouchLayout.shownIn(TouchLayout.X, TouchLayout.UNKNOWN), "buttons per screen");
-        check(TouchLayout.bits(TouchLayout.MAP, TouchLayout.UNKNOWN) == TouchLayout.SNES_START && TouchLayout.bits(TouchLayout.MAP, TouchLayout.FIELD) == TouchLayout.SNES_SELECT, "START on the title, Map in the field");
+        check(TouchLayout.bits(TouchLayout.MAP, TouchLayout.UNKNOWN) == TouchLayout.SNES_START && TouchLayout.bits(TouchLayout.MAP, TouchLayout.FIELD) == 0, "START on the title, no SNES button for the map in the field");
         check(TouchLayout.shownIn(TouchLayout.X, TouchLayout.STATES) && TouchLayout.shownIn(TouchLayout.A, TouchLayout.STATES) && TouchLayout.label(TouchLayout.X, TouchLayout.STATES).equals("Save")
                 && TouchLayout.label(TouchLayout.A, TouchLayout.STATES).equals("Load"), "the save-state list keeps Load and Save");
         check(!TouchLayout.shownIn(TouchLayout.A, TouchLayout.GUIDE) && !TouchLayout.shownIn(TouchLayout.MAP, TouchLayout.GUIDE) && TouchLayout.label(TouchLayout.B, TouchLayout.GUIDE).equals("Back")
