@@ -53,6 +53,7 @@
 #include "host_paths.h"
 #include "snes/ppu.h"
 #include "snes/snes.h"
+#include "snes/ws_guard.h"
 #include "snes/ws_shadow.h"
 #include "widescreen_mod.h"
 #include "mod_hook.h"
@@ -697,6 +698,8 @@ static int Patch(int layer, int x, int y, uint16_t *entry)
  * World tile = BG2 scroll space (SetWorld at the scroll), so col/row are tilemap cells. */
 static struct { int frame, hs; uint8_t period[32]; } s_sea = {-1, -1, {0}};
 
+static unsigned s_sea_miss;   /* side cells of the sea with no answer, for the log */
+
 static uint16_t SeaCell(unsigned col, unsigned row)
 {
     const unsigned base = PPU_bgTilemapAdr(g_ppu, 1);
@@ -722,8 +725,10 @@ static WsShadowSource SeaProvide(void *context, uint32_t tx, uint32_t ty, uint16
             if (c + kP[i] >= c1) s_sea.period[row] = kP[i];
         }
     }
-    const unsigned p = s_sea.period[row];
-    if (!p) return kWsShadowMiss;
+    static int off = -1;   /* BOF_WS_SEA=0, for tests: no row has a pattern */
+    if (off < 0) off = getenv("BOF_WS_SEA") && getenv("BOF_WS_SEA")[0] == '0';
+    const unsigned p = off ? 0 : s_sea.period[row];
+    if (!p) { s_sea_miss++; return kWsShadowMiss; }
     *entry = SeaCell(c0 + ((col - c0) & 63) % p, row);
     return kWsShadowMarginOverride;
 }
@@ -805,6 +810,30 @@ static void Camera(const Ppu *ppu, int layer, int *x, int *y)
     const int wx = W(D + 6), wy = W(D + 9);
     *x = wx + (((ppu->hScroll[layer] - wx) + 256) & 511) - 256;
     *y = wy + (((ppu->vScroll[layer] - wy) + 128) & 255) - 128;
+}
+
+/* The shared check (snesrecomp docs/WIDESCREEN_PATTERNS.md, P2f): every whole visible cell of a widened layer
+ * against VRAM, each drawn frame, and a memory for what the game drew straight into VRAM (the floor that cracks
+ * under the hero on map $1BE). The port's own proof above still decides when to start, and Patch() still knows the
+ * doors and bridges the player has not seen yet. BOF_WS_GUARD, for tests: 0 off, 1 on (the default), 2 also what the
+ * game draws while still off screen: worse here, it keeps tiles that belong to another step of an animation. */
+static WsGuard *s_guard[2];
+static int s_guard_mode = -1;
+static uint32_t s_scene;   /* the map the picture shows: $0C8E already names the next one while a door's fade runs */
+static void GuardReady(void)
+{
+    if (s_guard_mode >= 0) return;
+    const char *e = getenv("BOF_WS_GUARD");
+    s_guard_mode = e ? atoi(e) : 1;
+    const WsGuardConfig c = {23, 46, 1, s_guard_mode == 2};   /* the port's own proof already waits for a second frame */
+    for (int i = 0; s_guard_mode > 0 && i < 2; i++)
+        if (!s_guard[i] && !(s_guard[i] = WsGuardCreate(&c))) s_guard_mode = 0;
+}
+
+/* What the side areas of a layer show there: the map's source, through the check when it is on. */
+static WsShadowSource Side(int layer, uint32_t tx, uint32_t ty, uint16_t *entry)
+{
+    return s_guard_mode > 0 ? WsGuardProvide(s_guard[layer], tx, ty, entry) : Provide((void *)(intptr_t)layer, tx, ty, entry);
 }
 
 /* ---- the frame -------------------------------------------------------------- */
@@ -954,8 +983,23 @@ static void FieldPolicy(const Ppu *ppu)
             }
         }
     }
+    GuardReady();
+    if (!s_streak || !field) s_scene = W(0x0C8E);
     s_streak = field ? s_streak + 1 : 0;
-    const int active = s_streak >= 2;
+    int active = s_streak >= 2;
+    if (active) {
+        memcpy(s_tcam, cam, sizeof cam);
+        s_room_on = 0;
+        if (!s_world && !prim) { Islands(0, cam[0][0], cam[0][1]); Room(cam[0][0], cam[0][1], (ppu->inidisp & 0x80) ? 0 : (ppu->inidisp & 0x0F)); }
+        for (int layer = prim; layer < 1 + second + prim; layer++) {
+            if (!s_world && !(layer == 1 && s_fill >= 0)) Islands(layer, cam[layer][0], cam[layer][1]);
+            if (s_guard_mode > 0 && !WsGuardCheck(s_guard[layer], ppu, layer, (uint32_t)(cam[layer][0] + kBias), (uint32_t)(cam[layer][1] + kBias),
+                                                  s_scene, Provide, (void *)(intptr_t)layer)) {
+                if (layer == prim) active = 0;
+                else second = 0;
+            }
+        }
+    }
     s_active = active;
     { static int L = -1; if (L < 0) L = getenv("BOF_WS_SHOT_LAYER") && getenv("BOF_WS_SHOT_LAYER")[0] == '2';   /* sidecar: BG2's camera */
       if (prim) L = 1;
@@ -964,14 +1008,11 @@ static void FieldPolicy(const Ppu *ppu)
     int side = 0;
     if (active) {
         side = g_ppu->extraLeftRight;
-        memcpy(s_tcam, cam, sizeof cam);
-        s_room_on = 0;
-        if (!s_world && !prim) { Islands(0, cam[0][0], cam[0][1]); Room(cam[0][0], cam[0][1], s_bright); }
         for (int layer = prim; layer < 1 + second + prim; layer++) {
-            if (!s_world && !(layer == 1 && s_fill >= 0)) Islands(layer, cam[layer][0], cam[layer][1]);
             WsShadowSetWorld(layer, (uint32_t)(cam[layer][0] + kBias), (uint32_t)(cam[layer][1] + kBias));
             WsShadowSetScroll(layer, ppu->hScroll[layer], ppu->vScroll[layer]);
-            WsShadowSetWorldProvider(layer, Provide, (void *)(intptr_t)layer, false);
+            if (s_guard_mode > 0) WsShadowSetWorldProvider(layer, WsGuardProvide, s_guard[layer], false);
+            else WsShadowSetWorldProvider(layer, Provide, (void *)(intptr_t)layer, false);
             WsShadowSetBlankTile(layer, -1);
         }
         if (fold) {
@@ -987,6 +1028,9 @@ static void FieldPolicy(const Ppu *ppu)
         /* BG3 (text boxes) stays inside 256, and BG2 unless it is proven map
          * or the world map's sea. */
         PpuSetWidescreenLayerClamp(g_ppu, (uint8_t)(0x0C | (second || fold || ring2 || prim ? 0 : 0x02)));
+        /* The sea is the one source that can have no answer (a row without a pattern): leave those cells empty
+         * instead of showing what VRAM holds past the edge (P2g). Provide() answers every cell. */
+        if (fold) WsShadowRequireSource(g_ppu, 0x02, 30);
         SpriteSides();
     } else if (g_ram[0x0101] == 2 && (ppu->bgmode & 7) == 7 && !(ppu->inidisp & 0x80) && !s_battle) {
         /* A Mode 7 field room (the only one in the map sweep: Cort's Lab 2F, map $104).
@@ -1006,10 +1050,11 @@ static void FieldPolicy(const Ppu *ppu)
         static unsigned n;
         if (s_log > 1 || active != last || !(n++ % 120))
             fprintf(stderr, "[bof_ws] f=%d map=%X world=%d cam=%d,%d miss=%d/%d second=%d fold=%d streak=%d active=%d side=%d "
-                    "mode=%d ini=%02X bgsc=%02X/%02X tm=%02X/%02X\n",
+                    "mode=%d ini=%02X bgsc=%02X/%02X tm=%02X/%02X seamiss=%u\n",
                     snes_frame_counter, W(0x0C8E), s_world, cam[0][0], cam[0][1], p0.misses, p1.misses, second, fold,
                     s_streak, active, side, ppu->bgmode & 7, ppu->inidisp, ppu->bgXsc[0], ppu->bgXsc[1],
-                    ppu->screenEnabled[0], ppu->screenEnabled[1]);
+                    ppu->screenEnabled[0], ppu->screenEnabled[1], s_sea_miss);
+        s_sea_miss = 0;
         last = active;
     }
 }
@@ -1352,8 +1397,8 @@ static void ShotMaybe(void)
      * blur a tile-level comparison. Record: int16 tx, int16 ty, uint16 entry,
      * uint8 layer | native << 1. */
     static int tiles = -1;
-    if (tiles < 0) tiles = getenv("BOF_WS_SHOT_TILES") != NULL;
-    if (!tiles || !s_active || s_bright != 15) return;
+    if (tiles < 0) tiles = !getenv("BOF_WS_SHOT_TILES") ? 0 : getenv("BOF_WS_SHOT_TILES")[0] == '2' ? 1 : 15;   /* 2: fades too */
+    if (!tiles || !s_active || s_bright < tiles) return;
     snprintf(path, sizeof path, "%s%sws-%d.tiles", dir ? dir : "", dir ? "/" : "", snes_frame_counter - base);
     f = fopen(path, "wb");
     if (!f) return;
@@ -1368,7 +1413,7 @@ static void ShotMaybe(void)
                 if (!native && !margin) continue;
                 uint16_t e;
                 if (native) e = Native(g_ppu, layer, sx, sy);
-                else Provide((void *)(intptr_t)layer, (uint32_t)(tx * 8 + kBias) >> 3, (uint32_t)(ty * 8 + kBias) >> 3, &e);
+                else Side(layer, (uint32_t)(tx * 8 + kBias) >> 3, (uint32_t)(ty * 8 + kBias) >> 3, &e);
                 const int16_t rec2[2] = {(int16_t)(tx & wrap), (int16_t)(ty & wrap)};
                 const uint8_t fl = (uint8_t)(layer | native << 1);
                 fwrite(rec2, 2, 2, f); fwrite(&e, 2, 1, f); fwrite(&fl, 1, 1, f);

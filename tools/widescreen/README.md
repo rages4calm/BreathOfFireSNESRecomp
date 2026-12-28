@@ -22,4 +22,5 @@ quit
 ```
 
 Test switches: `BOF_WS_SHOT`, `BOF_WS_SHOT_DIR`, `BOF_WS_SHOT_NOPIC`, `BOF_WS_SHOT_TILES`,
-`BOF_WS_LOG`, `BOF_WS_CULL_OFF`, `BOF_WS_BATTLE_BLUR=0` (black battle sides).
+`BOF_WS_LOG`, `BOF_WS_CULL_OFF`, `BOF_WS_BATTLE_BLUR=0` (black battle sides), `BOF_WS_GUARD=0` (without the shared
+check of the side tiles), `BOF_WS_SEA=0` (the world map's sea finds no pattern). `BOF_WS_SHOT_TILES=2` records fades too.

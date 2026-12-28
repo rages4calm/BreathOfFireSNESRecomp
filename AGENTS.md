@@ -18,6 +18,24 @@ running and the order of porting work.
   setting while `RtlSpeculativeFrame()` is true. Run-ahead runs extra frames
   through those hooks and rewinds only the machine.
 
+## What the framework offers
+
+Before writing a tool, a widescreen helper or a host feature for this port,
+check [What this fork adds](snesrecomp/README.md#what-this-fork-adds). It lists
+each feature and tool with its guide, and which ones a new port already has on.
+Updating the submodule does not turn on what is marked opt-in: the port has to
+call it.
+
+## Filling the widescreen sides
+
+Use the real map data where the game has it. A finite picture (a battle ground)
+goes on with its own tiles (`WsPictureExtendLayer`). Without a real source, leave
+the side empty. Never mirror the picture, never show whatever is in video memory,
+and no blur or invented art unless the owner asks for it. Check every change
+while walking, through doors, fades and battle start and end, and compare 4:3:
+the middle of the picture must not change. The patterns are in
+[snesrecomp/docs/WIDESCREEN_PATTERNS.md](snesrecomp/docs/WIDESCREEN_PATTERNS.md).
+
 ## Gates and scripted test runs
 
 Before writing or running a headless gate, or any batch of scripted runs,
