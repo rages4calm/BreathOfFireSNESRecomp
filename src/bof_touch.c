@@ -36,7 +36,7 @@
 #include "desktop/host_api.h"
 
 enum { kUnknown = 0, kField = 1, kDialogue = 2, kMenu = 3, kBattle = 4, kPanel = 5, kStates = 6, kGuide = 7 };
-enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400 };
+enum { kStateMask = 0xFF, kController = 0x100, kReady = 0x200, kRewind = 0x400, kAskLoad = 0x800, kAskSave = 0x1000 };
 enum { kCmdSettings = 0, kCmdTurbo, kCmdRewind, kCmdStates, kCmdSave, kCmdLoad, kCmdKeys, kCmdGuide = kCmdKeys };   /* up to kCmdKeys: sent as a key */
 
 static _Atomic uint32_t s_state;
@@ -172,7 +172,10 @@ JAVA(jint, nativeState)(JNIEnv *env, jclass cls)
     (void)env; (void)cls;
     uint32_t s = atomic_load(&s_state);
     if (!(s & kReady)) return (jint)s;
-    if (snes_savestate_menu_is_open()) s = (s & ~(uint32_t)kStateMask) | kStates;   /* X saves there */
+    if (snes_savestate_menu_is_open()) {   /* X saves there; A or X says "Sure?" while the list asks */
+        const int ask = snes_savestate_menu_confirming();
+        s = (s & ~(uint32_t)kStateMask) | kStates | (ask == SNES_SAVESTATE_CONFIRM_LOAD ? kAskLoad : ask == SNES_SAVESTATE_CONFIRM_SAVE ? kAskSave : 0);
+    }
     else if (BofFgUiIsOpen()) s = (s & ~(uint32_t)kStateMask) | kGuide;
     else if (snes_settings_menu_is_open() || snes_rewind_is_open() || snes_controls_panel_is_open()) s = (s & ~(uint32_t)kStateMask) | kPanel;
     return (jint)s;

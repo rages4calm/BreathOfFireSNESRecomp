@@ -32,6 +32,8 @@ public final class TouchLayoutTest {
                 && TouchLayout.label(TouchLayout.A, TouchLayout.STATES).equals("Load"), "the save-state list keeps Load and Save");
         check(!TouchLayout.shownIn(TouchLayout.A, TouchLayout.GUIDE) && !TouchLayout.shownIn(TouchLayout.MAP, TouchLayout.GUIDE) && TouchLayout.label(TouchLayout.B, TouchLayout.GUIDE).equals("Back")
                 && TouchLayout.label(TouchLayout.Y, TouchLayout.GUIDE).equals("Zoom") && TouchLayout.shownIn(TouchLayout.L, TouchLayout.GUIDE), "the Field Guide has its own buttons");
+        check(TouchLayout.label(TouchLayout.X, TouchLayout.STATES, TouchLayout.X).equals("Sure?") && TouchLayout.label(TouchLayout.A, TouchLayout.STATES, TouchLayout.X).equals("Load")
+                && TouchLayout.label(TouchLayout.B, TouchLayout.STATES, TouchLayout.A).equals("Cancel") && TouchLayout.label(TouchLayout.A, TouchLayout.STATES, 0).equals("Load"), "the button to press again says so");
         final TouchLayout.Item map = t.items[TouchLayout.MAP]; t.place(1, 0, 0, 915, 412); map.hidden = true;
         check(t.hit(map.cx, map.cy, TouchLayout.UNKNOWN) == map && t.hit(map.cx, map.cy, TouchLayout.FIELD) != map, "a hidden Map button still gives START on the title");
         System.out.println("TouchLayout: " + checks + " checks passed");

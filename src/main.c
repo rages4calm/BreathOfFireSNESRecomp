@@ -26,6 +26,7 @@
  */
 
 #include "common_rtl.h"
+#include "snes_savestate_menu.h"
 #include "host_main.h"
 #include "game_rtl.h"
 #include "bof_romedit.h"
@@ -123,6 +124,7 @@ static void BofOnMachineReady(void)
     BofHudOnMachineReady();         /* after the modules whose HUD elements it registers */
     BofFieldGuideOnMachineReady();   /* after the stats: it listens to their events */
     BofPalPackOnMachineReady();
+    snes_savestate_menu_set_confirm(1);   /* the panel asks before it loads or overwrites a state (issue 38) */
     BofTouchOnMachineReady();
     BofTestToolsOnMachineReady();
 }

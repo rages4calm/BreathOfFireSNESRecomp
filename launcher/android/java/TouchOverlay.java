@@ -51,7 +51,7 @@ final class TouchOverlay extends View {
     private static final int MIN_PRESS_MS = 50;                       // three game frames: a quicker tap would fall between two reads of the pad
     private final long[] pressedAt = new long[TouchLayout.COUNT];
     private final Runnable late = this::send;
-    private int sent, padDir, state, tapButtons;
+    private int sent, padDir, state, tapButtons, ask;
     private boolean ready, running, controller, turbo, turboHeld;
     private boolean rewind;   // the launcher's Rewind switch is on
     private float padCx, padCy, knobX, knobY, padFade, runGlow, presence = 1;
@@ -280,6 +280,8 @@ final class TouchOverlay extends View {
             final boolean now = (s & 0x200) != 0;
             if (now && !ready) { ready = true; sent = -1; send(); }
             rewind = (s & 0x400) != 0;
+            final int asks = (s & 0x800) != 0 ? TouchLayout.A : (s & 0x1000) != 0 ? TouchLayout.X : 0;
+            if (asks != ask) { ask = asks; invalidate(); }
             if ((s & 0x100) == 0) { if (controller) { controller = false; invalidate(); } }
             final int next = s & 0xFF;
             if (next != state) {
@@ -496,7 +498,7 @@ final class TouchOverlay extends View {
             text.setTextSize(Math.min(hh * 0.9f, hw * (letters.length() > 1 ? 0.42f : 0.9f))); text.setColor(alpha(WHITE, a));
             c.drawText(letters, i.cx, i.cy - (text.ascent() + text.descent()) / 2, text); return;
         }
-        final String word = labels == LABEL_BOTH && face ? TouchLayout.label(i.id, state) : "";
+        final String word = labels == LABEL_BOTH && face ? TouchLayout.label(i.id, state, ask) : "";
         final float s = Math.min(hw, hh) * (word.isEmpty() ? 0.5f : 0.36f), iy = word.isEmpty() ? i.cy : i.cy - hh * 0.2f;
         stroke.setPathEffect(null);
         drawIcon(c, i.id, i.cx + dp, iy + dp, s, alpha(0xFF071019, a * 0.7f));

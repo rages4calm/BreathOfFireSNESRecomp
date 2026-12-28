@@ -117,6 +117,12 @@ final class TouchLayout {
     /** A player may hide the Map button, but never START: without it the title cannot be left. */
     static boolean visible(Item i, int state) { return (!i.hidden || i.id == MAP && state == UNKNOWN) && shownIn(i.id, state); }
 
+    /** The save-state list asks before it loads or overwrites: ask is the button to press again (A or X), 0 for none. */
+    static String label(int id, int state, int ask) {
+        if (state == STATES && ask != 0) { if (id == ask) return "Sure?"; if (id == B) return "Cancel"; }
+        return label(id, state);
+    }
+
     static String label(int id, int state) {
         switch (id) {
             case A: return state == DIALOGUE ? "Next" : state == FIELD ? "Talk" : state == UNKNOWN ? "OK" : state == STATES ? "Load" : "Select";
