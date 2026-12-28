@@ -44,6 +44,7 @@ cp "$BUILD/SDL3.dll" "$STAGE/"
 mkdir -p "$STAGE/assets"; cp -r "$BUILD/assets/shaders" "$STAGE/assets/"   # only these: an old build folder can hold other things
 mkdir -p "$STAGE/mods/preloaded/packages"
 cp "$BUILD/mods/preloaded/state.toml" "$STAGE/mods/preloaded/" 2>/dev/null || true
+[ -f "$BUILD/librashader.dll" ] || [ "${ALLOW_NO_SLANG:-}" = 1 ] || { echo "no $BUILD/librashader.dll: configure with -DSNESRECOMP_LIBRASHADER=ON (every release has the slang shaders), or set ALLOW_NO_SLANG=1" >&2; exit 1; }
 if [ -f "$BUILD/librashader.dll" ]; then cp "$BUILD/librashader.dll" "$STAGE/"; else echo "   (no librashader.dll: slang shaders left out)"; rm -f "$STAGE"/assets/shaders/*.slangp; rm -rf "$STAGE/assets/shaders/slang-shaders"; fi
 
 echo "== default config (the game's own first run, in an empty folder)"

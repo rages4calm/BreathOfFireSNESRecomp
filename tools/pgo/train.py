@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train the profile the release build is optimized with (snesrecomp docs/PERFORMANCE.md, "SNESRECOMP_PGO").
 
-  cmake -S . -B build-pgo-gen <the settings of build/> -DSNESRECOMP_PGO=GENERATE && cmake --build build-pgo-gen
+  cmake -S . -B build-pgo-gen <all settings of build/, -DSNESRECOMP_LIBRASHADER=ON too> -DSNESRECOMP_PGO=GENERATE && cmake --build build-pgo-gen
   python tools/pgo/train.py --rom ROM --states DIR --battles DIR [--every 5] [--out build-pgo-gen/bof.profdata]
   cmake -S . -B build -DSNESRECOMP_PGO=<that file, full path> && cmake --build build --clean-first
 
