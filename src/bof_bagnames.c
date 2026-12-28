@@ -147,19 +147,44 @@ static void name_of(int tab, int id, uint8_t out[8])
     }
 }
 
+/* Every name, read once per picture instead of once per cell: a screen of blank tiles compared each of them with all
+ * 256 gear names, read from the ROM each time, and took 27 ms a frame on a phone (issue 39). Read again for each
+ * picture because a switch can change the names while the game runs. `code` is a name as shown: an icon code reads
+ * as the original font's glyph for it. s_first/s_next chain the gear names by their first character. */
+enum { kMaxNames = 0xA0 };
+static uint8_t s_name[3][kMaxNames][8];
+static int16_t s_code[3][kMaxNames][8];
+static int16_t s_first[256], s_next[3 * kMaxNames];
+static int s_names_read;   /* 0 nothing, 1 the stackables (item ids below $20), 2 all */
+static void read_names(int want)
+{
+    if (s_names_read >= want) return;
+    s_names_read = want;
+    if (want == 2) for (int i = 0; i < 256; i++) s_first[i] = -1;
+    for (int t = 0; t < (want == 1 ? 1 : 3); t++) {
+        const int count = want == 1 ? 0x20 : (int)kTabs[t].count;
+        for (int id = 0; id < count; id++) {
+            uint8_t *nm = s_name[t][id];
+            name_of(t, id, nm);
+            for (int k = 0; k < 8; k++) s_code[t][id][k] = (int16_t)char_of(s_top[nm[k]], s_bot[nm[k]]);
+            if (t > 0) { s_next[t * kMaxNames + id] = s_first[nm[0]]; s_first[nm[0]] = (int16_t)(t * kMaxNames + id); }
+        }
+    }
+}
+
 /* The name whose first `n` shown characters are `shown` (n = 6 for a counted stackable, item ids below $20 only;
  * n = 8 for a full cell). Copies it, trailing spaces cut, into out; 0 when none or several distinct names match. */
 static int find_name(const uint8_t *shown, int n, uint8_t out[9])
 {
     int found = 0;
     uint8_t best[8];
+    read_names(n == 6 ? 1 : 2);
     for (int t = 0; t < (n == 6 ? 1 : 3); t++) {
         const unsigned count = n == 6 ? 0x20 : kTabs[t].count;
         for (unsigned id = 0; id < count; id++) {
-            uint8_t nm[8];
-            name_of(t, (int)id, nm);
-            int same = 1;   /* compared as shown: an icon code reads as the original font's glyph for it */
-            for (int k = 0; k < n && same; k++) same = char_of(s_top[nm[k]], s_bot[nm[k]]) == shown[k];
+            const uint8_t *nm = s_name[t][id];
+            int same = 1;
+            for (int k = 0; k < n && same; k++) same = s_code[t][id][k] == shown[k];
             if (!same) continue;
             if (found && memcmp(nm, best, 8)) return 0;
             memcpy(best, nm, 8);
@@ -397,29 +422,32 @@ static int paint_icons(const Ppu *ppu, int L, uint32_t *px, int stride, int w, i
     const int hs = ppu->hScroll[L] & 0x3FF, vs = s_band_vs, c0 = hs >> 3, r0 = vs >> 3;
 #define AT(c, r) (map_entry(ppu, L, c0 + (c), r0 + (r)) & 0x3FF)
     int drawn = 0;
+    int icon_code[kBofDeIconCount];
+    for (int i = 0; i < kBofDeIconCount; i++) icon_code[i] = char_of(s_top[kBofDeIcons[i].code], s_bot[kBofDeIcons[i].code]);
+    read_names(2);
     for (int row = 0; row + 1 < 28; row++)
         for (int col = 0; col < 32; col++) {
             const int code = char_of(AT(col, row), AT(col, row + 1));
             int icon = -1;
             for (int i = 0; i < kBofDeIconCount; i++)
-                if (char_of(s_top[kBofDeIcons[i].code], s_bot[kBofDeIcons[i].code]) == code) { icon = i; break; }
+                if (icon_code[i] == code) { icon = i; break; }
             if (icon < 0) continue;
             int match = 0;
-            for (int t = 1; t < 3 && !match; t++)   /* weapons, armour */
-                for (unsigned id = 0; id < kTabs[t].count && !match; id++) {
-                    uint8_t nm[8];
-                    name_of(t, (int)id, nm);
-                    if (nm[0] != kBofDeIcons[icon].code) continue;
-                    int len = 8;
-                    while (len > 1 && nm[len - 1] == 0x7F) len--;
-                    if (len < 3) continue;
-                    int same = 1;
-                    for (int k = 1; k < len && same; k++)
-                        same = char_of(AT(col + k, row), AT(col + k, row + 1)) == char_of(s_top[nm[k]], s_bot[nm[k]]);
-                    if (!same) continue;
-                    const int after = char_of(AT(col + len, row), AT(col + len, row + 1));
-                    match = !((after >= 0xC1 && after <= 0xDA) || (after >= 0x81 && after <= 0x9A));
-                }
+            const int second = char_of(AT(col + 1, row), AT(col + 1, row + 1));
+            for (int e = s_first[kBofDeIcons[icon].code & 0xFF]; e >= 0 && !match; e = s_next[e]) {   /* weapons, armour */
+                const uint8_t *nm = s_name[e / kMaxNames][e % kMaxNames];
+                const int16_t *shown = s_code[e / kMaxNames][e % kMaxNames];
+                if (shown[1] != second) continue;
+                int len = 8;
+                while (len > 1 && nm[len - 1] == 0x7F) len--;
+                if (len < 3) continue;
+                int same = 1;
+                for (int k = 2; k < len && same; k++)
+                    same = char_of(AT(col + k, row), AT(col + k, row + 1)) == shown[k];
+                if (!same) continue;
+                const int after = char_of(AT(col + len, row), AT(col + len, row + 1));
+                match = !((after >= 0xC1 && after <= 0xDA) || (after >= 0x81 && after <= 0x9A));
+            }
             if (!match) continue;
             const int sx = col * 8 - (hs & 7), sy = row * 8 - (vs & 7);
             if (sx < 0 || sx + 8 > 256 || sy + 16 <= s_band_y0 || sy >= s_band_y1) continue;
@@ -442,6 +470,7 @@ int BofBagNamesDraw(uint32_t *px, int stride, int w, int h, int pillar)
     if (!ppu || !BofDefxNamesOn() || !BofHudPictureVisible() || (ppu->bgmode & 7) != 1) return 0;
     if (!s_table_ok) load_table();
     load_vofs(ppu);
+    s_names_read = 0;
     int drawn = 0;
     /* Icons in running text first (BG1-BG3); list cells, redrawn whole, then paint over their own. Each layer is
      * scanned once per stretch of rows it shows with one scroll (one stretch unless HDMA moves it). */
@@ -473,5 +502,6 @@ int BofBagNamesFullName(const uint16_t top[6], const uint16_t bot[6], uint8_t ou
         if (c < 0) return 0;
         shown[k] = (uint8_t)c;
     }
+    s_names_read = 0;
     return find_name(shown, 6, out);
 }
