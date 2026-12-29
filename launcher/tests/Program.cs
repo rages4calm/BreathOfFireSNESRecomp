@@ -114,6 +114,8 @@ try
     File.Delete(Path.Combine(game, "stretch.txt"));
     File.WriteAllText(Path.Combine(game, "exp.txt"), "3\n"); File.WriteAllText(Path.Combine(game, "gold.txt"), "3\n"); File.WriteAllText(Path.Combine(game, "drop_rate.txt"), "8\n");
     { var v = adapter.ReadSettings(profile).Values; Check(v["battle.exp"].GetString() == "3" && v["battle.gold"].GetString() == "3" && v["battle.drops"].GetString() == "8", "3x EXP and gold and 8x drops read back"); }
+    Check(adapter.ReadSettings(profile).Values["battle.boss_exp"].GetString() == "same", "boss EXP follows EXP until it is set");
+    File.WriteAllText(Path.Combine(game, "boss_exp.txt"), "1\n"); Check(adapter.ReadSettings(profile).Values["battle.boss_exp"].GetString() == "1", "boss EXP read back"); File.Delete(Path.Combine(game, "boss_exp.txt"));
     File.WriteAllText(Path.Combine(game, "exp.txt"), "max\n"); File.WriteAllText(Path.Combine(game, "god_mode.txt"), "on\n"); File.WriteAllText(Path.Combine(game, "max_stats.txt"), "on\n");
     { var v = adapter.ReadSettings(profile).Values; Check(v["battle.exp"].GetString() == "max" && v["battle.god_mode"].GetString() == "on" && v["battle.max_stats"].GetString() == "on", "maximum EXP, god mode and max stats read"); }
     File.Delete(Path.Combine(game, "god_mode.txt")); File.Delete(Path.Combine(game, "max_stats.txt"));
@@ -520,9 +522,9 @@ try
     values["play.uncap"] = OptionValue.From("on");
     values["play.party_rotate"] = OptionValue.From("on");
     Check(snapshot.Values["battle.god_mode"].GetString() == "off" && snapshot.Values["battle.max_stats"].GetString() == "off", "the cheats are off by default");
-    values["battle.god_mode"] = OptionValue.From("on"); values["battle.max_stats"] = OptionValue.From("on"); values["battle.exp"] = OptionValue.From("max");
+    values["battle.god_mode"] = OptionValue.From("on"); values["battle.max_stats"] = OptionValue.From("on"); values["battle.exp"] = OptionValue.From("max"); values["battle.boss_exp"] = OptionValue.From("1");
     adapter.ApplySettings(profile, values, snapshot.Revision);
-    Check(File.ReadAllText(Path.Combine(game, "god_mode.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "max_stats.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "exp.txt")).Trim() == "max", "the cheat words the game reads are written");
+    Check(File.ReadAllText(Path.Combine(game, "god_mode.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "max_stats.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "exp.txt")).Trim() == "max" && File.ReadAllText(Path.Combine(game, "boss_exp.txt")).Trim() == "1", "the cheat words the game reads are written");
     Check(File.ReadAllText(Path.Combine(game, "shared_exp.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "uncap.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "party_rotate.txt")).Trim() == "on", "the gameplay words the game reads are written");
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values["play.shared_exp"].GetString() == "on" && snapshot.Values["play.uncap"].GetString() == "on" && snapshot.Values["play.party_rotate"].GetString() == "on", "gameplay switches read back");

@@ -25,6 +25,10 @@
  *
  * EXP on MAX gives the cap itself for every battle that gives any EXP.
  *
+ * Boss EXP: a multiplier of its own for boss fights, SAME AS EXP until it is set (issue 44). Which fight it is comes
+ * from $0F00, the script the battle was started with (0 = random), so states saved in a battle and rewind agree.
+ * Soldiers and other story fights that are not bosses count as ordinary battles.
+ *
  * God mode, before each real frame (as the bag sort, so rewind, run-ahead and save states agree):
  *   $0F14 is the damage waiting to come off a target's HP, $0F1E that target's block and $0F17 what kind it is ($83:C4C4,
  *   the routine that drains it). It is set at least a frame before the drain starts. For a member it is cleared there, so
@@ -75,7 +79,11 @@ static const unsigned kMul[] = { 1, 2, 3, 4, 8, 16, 0 };   /* 0: the cap. The GB
 static const char *const kOffOn[] = { "off", "on" };
 static const char *const kOffOnText[] = { "OFF", "ON" };
 
-enum { kEnc, kRate, kExp, kGold, kDrop, kGod, kMaxStats, kOptions };
+/* Boss EXP: choice 0 follows EXP, the others are the EXP choices one further on. */
+static const char *const kBossNames[] = { "same", "1", "2", "3", "4", "8", "16", "max" };
+static const char *const kBossText[] = { "SAME AS EXP", "1X", "2X", "3X", "4X", "8X", "16X", "MAX" };
+
+enum { kEnc, kRate, kExp, kBossExp, kGold, kDrop, kGod, kMaxStats, kOptions };
 static Option s_opt[kOptions] = {
     { "encounters.txt", "BOF_ENCOUNTERS", "ENCOUNTERS",
       "Off: no random battles, for when you just want to get somewhere. Boss and story battles still happen.",
@@ -86,6 +94,9 @@ static Option s_opt[kOptions] = {
     { "exp.txt", "BOF_EXP", "EXP",
       "Multiplies the EXP from every battle. MAX: always the most a battle can give, 9999 (19999 with Definitive balance).",
       kExpNames, kExpText, 7, 0 },
+    { "boss_exp.txt", "BOF_BOSS_EXP", "BOSS EXP",
+      "The EXP multiplier for boss fights only. With fewer random battles and more EXP, 1X here keeps bosses from giving too much.",
+      kBossNames, kBossText, 8, 0 },
     { "gold.txt", "BOF_GOLD", "GOLD",
       "Multiplies the gold from every battle. The game still caps a battle at 9999.",
       kMulNames, kMulText, 6, 0 },
@@ -176,7 +187,7 @@ static unsigned exp_cap(void)
 
 int BofAssistRewardsMultiplied(void)
 {
-    return s_opt[kExp].value != 0 || s_opt[kGold].value != 0 || s_opt[kDrop].value != 0 || s_opt[kGod].value != 0 || s_opt[kMaxStats].value != 0;
+    return s_opt[kExp].value != 0 || s_opt[kBossExp].value > 1 || s_opt[kGold].value != 0 || s_opt[kDrop].value != 0 || s_opt[kGod].value != 0 || s_opt[kMaxStats].value != 0;
 }
 
 /* ---- cheats ------------------------------------------------------------------------------------------------ */
@@ -223,7 +234,29 @@ unsigned BofAssistDropChance(unsigned chance256)
 }
 
 uint32 BofGoldReward(CpuState *cpu, uint32 pc24) { (void)pc24; cpu->X = scaled(cpu->X, s_opt[kGold].value, 9999); return 0; }
-uint32 BofExpReward(CpuState *cpu, uint32 pc24)  { (void)pc24; cpu->X = scaled(cpu->X, s_opt[kExp].value, exp_cap()); return 0; }
+
+/* Battle scripts that are boss fights: the speedrun timer's list (bof_timer.c) plus the second fights with General,
+ * Wisp and Cloud, Mothro's first phase, Talon and Bain. */
+static int boss_script(unsigned s)
+{
+    static const uint8_t k[] = {
+        0x01, 0x02, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19,
+        0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33,
+        0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45,
+    };
+    for (size_t i = 0; i < sizeof k; i++) if (k[i] == s) return 1;
+    return 0;
+}
+
+uint32 BofExpReward(CpuState *cpu, uint32 pc24)
+{
+    (void)pc24;
+    const int boss = s_opt[kBossExp].value;
+    const int mul = boss && boss_script(g_ram[0x0F00]) ? boss - 1 : s_opt[kExp].value;
+    if (getenv("BOF_EXP_LOG")) fprintf(stderr, "[assist] exp %u script %02X mul %d\n", cpu->X, g_ram[0x0F00], mul);
+    cpu->X = scaled(cpu->X, mul, exp_cap());
+    return 0;
+}
 
 uint32 BofDropRoll(CpuState *cpu, uint32 pc24)
 {

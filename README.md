@@ -189,6 +189,7 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
   normal speed. Nothing outside battles changes, and there is no button to hold.
 - **Battle options:** random battles on/off (bosses and story battles still happen), encounter rate
   1/4x to 16x, EXP and gold multipliers up to 16x (2x EXP and 3x gold match the GBA version),
+  a separate EXP multiplier for bosses,
   and a drop rate multiplier up to 16x.
 - **Save anywhere:** save states (F7 opens the menu with every slot; Shift+F1-F4 save, F1-F4 load) and "Resume where you left off". Loading a state
   never changes the saves you made in the game.
