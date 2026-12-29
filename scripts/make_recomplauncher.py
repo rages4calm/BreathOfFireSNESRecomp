@@ -1,10 +1,8 @@
 """make_recomplauncher.py DEFAULT_INI OUT_JSON
 
 Writes recomplauncher.json for the ready-built release: the player's USA ROM is checked by size and
-CRC32, and start runs the game with it. RecompLauncher creates config.ini from "new" (the game's own
-first-run file, so a settings change made before the first start does not leave a partial file) and
-offers a few settings. The game also has every option in its own settings menu (Esc) and in the
-Breath of Fire Companion.
+CRC32, and start opens the Breath of Fire Companion with it. RecompLauncher creates config.ini from "new" (the game's
+own first-run file). It shows no settings of its own: they are all in the Companion and in the game's settings menu (Esc).
 """
 import configparser
 import json
@@ -19,11 +17,6 @@ def main(default_ini, out):
     new = {f"{s}/{k}": " ".join(v.split()) if s in ("KeyMap", "GamepadMap") else v.strip()
            for s in cp.sections() for k, v in cp.items(s)}
 
-    def choice(id_, label, group, key, help_, choices, default):
-        return {"id": id_, "label": label, "group": group, "help": help_,
-                "choices": [{"label": l, "set": {key: v}} for l, v in choices],
-                "defaults": {key: default}}
-
     manifest = {
         "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
         "format": 1,
@@ -37,13 +30,12 @@ def main(default_ini, out):
             "dumps": [{"name": "USA", "size": 1572864, "crc32": "c788b696"}],
         }],
         "start": {
-            # One file for every system: RecompLauncher runs the first program made for the player's own. On Linux that is
-            # the AppImage (it unpacks it and starts AppRun), or the game itself from the zip.
-            "program": ["BreathOfFireSNESRecomp.exe", "BreathOfFire-Linux-x64.AppImage", "BreathOfFireSNESRecomp"],
-            # Settings, option files and saves go to RecompLauncher's data folder, the one place its rules let a
-            # game write and the one an update never replaces (--data-dir moves every writable file there).
-            "args": ["--no-launcher", "--data-dir", "{data}", "--rom", "{input:game}"],
-            "env": {"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS": "0"},
+            # RecompLauncher opens the Breath of Fire Companion, never the game itself: every setting is there, and players get the
+            # same thing as from GitHub. The Companion finds the saves and settings in {data} by itself (launcher/DataFolder.cs).
+            # One file for every system: the first program made for the player's own is the one that runs. In the AppImage,
+            # --companion makes AppRun open the Companion although it has arguments.
+            "program": ["Breath of Fire Companion.exe", "BreathOfFire-Linux-x64.AppImage", "Breath of Fire Companion"],
+            "args": ["--companion", "--rom", "{input:game}"],
         },
         "config": [{
             "id": "main",
@@ -54,18 +46,6 @@ def main(default_ini, out):
         "saves": ["{data}/saves"],
         "folders": {"saves": [{"path": "{data}/saves"}]},
         "exit_codes": {"0": "ok"},
-        "settings": [
-            choice("window", "Window Mode", "Display", "Graphics/Fullscreen", "Alt+Enter also switches while playing.",
-                   [("Windowed", "0"), ("Fullscreen", "1"), ("Exclusive Fullscreen", "2")], new.get("Graphics/Fullscreen", "0")),
-            choice("widescreen", "Widescreen", "Display", "Graphics/Widescreen",
-                   "Towns, dungeons and the world map fill a widescreen monitor; battles get soft blurred sides.",
-                   [("On", "1"), ("Off (4:3)", "0")], new.get("Graphics/Widescreen", "1")),
-            choice("pacing", "Frame pacing", "Display", "Graphics/FramePacing",
-                   "Lock to refresh gives perfectly even scrolling on 60, 120 or 240 Hz screens.",
-                   [("Automatic", "auto"), ("Lock to refresh", "lock"), ("Variable refresh (G-Sync/FreeSync)", "vrr")], "auto"),
-            choice("sound", "Sound", "Audio", "Sound/EnableAudio", "Off plays the game silently.",
-                   [("On", "1"), ("Off", "0")], new.get("Sound/EnableAudio", "1")),
-        ],
     }
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, indent=2)

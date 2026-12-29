@@ -1,8 +1,8 @@
 #!/bin/sh
 # Breath of Fire AppImage. With no arguments: the Breath of Fire Companion (the launcher). With arguments: the game
-# itself, straight from the image (RecompLauncher starts it like this and names its own data folder with --data-dir).
+# itself, straight from the image. With --companion first (RecompLauncher): the Companion, with the rest of the arguments.
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/game"
-if [ $# -gt 0 ]; then exec "$here/BreathOfFireSNESRecomp" "$@"; fi
+if [ $# -gt 0 ] && [ "$1" != --companion ]; then exec "$here/BreathOfFireSNESRecomp" "$@"; fi
 
 # An AppImage cannot be written to, and the Companion keeps settings and saves beside the game. So the game lives in the
 # player's own data folder; a newer AppImage replaces the program files there and touches nothing else. The Companion's
@@ -19,4 +19,4 @@ if newest "$(version "$here")" "$(version "$home")"; then
         [ "$item" = VERSION ] || cp -R "$item" "$home/" || exit 1; done ) && cp "$here/VERSION" "$home/" || {
         echo "Breath of Fire: could not write to $home" >&2; exit 1; }
 fi
-exec "$home/Breath of Fire Companion"
+exec "$home/Breath of Fire Companion" "$@"

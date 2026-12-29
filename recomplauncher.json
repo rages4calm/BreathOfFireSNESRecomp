@@ -27,20 +27,15 @@
   ],
   "start": {
     "program": [
-      "BreathOfFireSNESRecomp.exe",
+      "Breath of Fire Companion.exe",
       "BreathOfFire-Linux-x64.AppImage",
-      "BreathOfFireSNESRecomp"
+      "Breath of Fire Companion"
     ],
     "args": [
-      "--no-launcher",
-      "--data-dir",
-      "{data}",
+      "--companion",
       "--rom",
       "{input:game}"
-    ],
-    "env": {
-      "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS": "0"
-    }
+    ]
   },
   "config": [
     {
@@ -102,111 +97,5 @@
   },
   "exit_codes": {
     "0": "ok"
-  },
-  "settings": [
-    {
-      "id": "window",
-      "label": "Window Mode",
-      "group": "Display",
-      "help": "Alt+Enter also switches while playing.",
-      "choices": [
-        {
-          "label": "Windowed",
-          "set": {
-            "Graphics/Fullscreen": "0"
-          }
-        },
-        {
-          "label": "Fullscreen",
-          "set": {
-            "Graphics/Fullscreen": "1"
-          }
-        },
-        {
-          "label": "Exclusive Fullscreen",
-          "set": {
-            "Graphics/Fullscreen": "2"
-          }
-        }
-      ],
-      "defaults": {
-        "Graphics/Fullscreen": "0"
-      }
-    },
-    {
-      "id": "widescreen",
-      "label": "Widescreen",
-      "group": "Display",
-      "help": "Towns, dungeons and the world map fill a widescreen monitor; battles get soft blurred sides.",
-      "choices": [
-        {
-          "label": "On",
-          "set": {
-            "Graphics/Widescreen": "1"
-          }
-        },
-        {
-          "label": "Off (4:3)",
-          "set": {
-            "Graphics/Widescreen": "0"
-          }
-        }
-      ],
-      "defaults": {
-        "Graphics/Widescreen": "1"
-      }
-    },
-    {
-      "id": "pacing",
-      "label": "Frame pacing",
-      "group": "Display",
-      "help": "Lock to refresh gives perfectly even scrolling on 60, 120 or 240 Hz screens.",
-      "choices": [
-        {
-          "label": "Automatic",
-          "set": {
-            "Graphics/FramePacing": "auto"
-          }
-        },
-        {
-          "label": "Lock to refresh",
-          "set": {
-            "Graphics/FramePacing": "lock"
-          }
-        },
-        {
-          "label": "Variable refresh (G-Sync/FreeSync)",
-          "set": {
-            "Graphics/FramePacing": "vrr"
-          }
-        }
-      ],
-      "defaults": {
-        "Graphics/FramePacing": "auto"
-      }
-    },
-    {
-      "id": "sound",
-      "label": "Sound",
-      "group": "Audio",
-      "help": "Off plays the game silently.",
-      "choices": [
-        {
-          "label": "On",
-          "set": {
-            "Sound/EnableAudio": "1"
-          }
-        },
-        {
-          "label": "Off",
-          "set": {
-            "Sound/EnableAudio": "0"
-          }
-        }
-      ],
-      "defaults": {
-        "Sound/EnableAudio": "1"
-      }
-    }
-  ]
+  }
 }

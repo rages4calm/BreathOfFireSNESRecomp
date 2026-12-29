@@ -127,6 +127,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
         };
     }
 
+    /// <summary>The --rom argument: RecompLauncher opens the Companion with the ROM the player picked there. Only a suggestion: it is not saved.</summary>
+    public static string? GivenRom { get; set; }
+
     /// <summary>The ROM to suggest: the path in rom.cfg (the data folder's first, then the other place's) if it is the USA ROM, else the usual file name in the game folder.</summary>
     public static string DefaultRom(string folder, string? data = null)
     {
@@ -143,6 +146,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IRetroAchievement
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
         }
+        if (GivenRom is { Length: > 0 } given && Path.IsPathFullyQualified(given)) candidates.Add(given);
         candidates.Add(Path.Combine(folder, RomCheck.FileName));
         return candidates.FirstOrDefault(path => RomCheck.Check(path).Kind == RomCheck.Kind.Usa)
             ?? candidates.FirstOrDefault(File.Exists) ?? (HostPlatform.Mobile ? "" : candidates[^1]);
