@@ -81,9 +81,8 @@ static Option s_opt[kOptions] = {
       "On the Equip screen, with the cursor on gear the member can wear, shows how ATK, DEF, ACT, INT and FATE "
       "would change, beside each stat. Applies at once.", 1 },
     { "menu_takeoff.txt", "EQUIP: TAKE OFF GEAR",
-      "On: on the Equip screen, pick an empty place in the item list, then move the slot cursor up to the weapon, shield, "
-      "armour or helmet and press A: that piece goes into the empty place. The original does this for the two Etc. slots "
-      "only. Applies at once.", 0 },
+      "On: on the Equip screen, pick an empty place in the item list, then move up to the weapon, shield, armour or "
+      "helmet and press A to take it off. Applies at once.", 0 },
     { "menu_acchelp.txt", "HELP: EFFECT LINES",
       "In the item menu's ? help, adds the effect the game gives an accessory but never states (e.g. ATK +10). Only "
       "effects checked in the game's code. Applies at once.", 1 },

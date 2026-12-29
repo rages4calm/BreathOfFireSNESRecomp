@@ -517,13 +517,14 @@ static int match_cell(const uint16_t top[8], const uint16_t bot[8], BofBagCell *
         if (n <= 6) n = find_name(shown, 8, cell->name, &cell->tab, &cell->id);
     }
     cell->len = n;
-    /* A translation can call an item and a spell the same (Cura): the screen says which. Where it does not, no icon. */
-    if (n && cell->tab == 0 && cell->digit < 0 && BofGbaIconsActive()) {
+    /* A translation can call an item and a spell the same (Cura), and the Definitive balance has a sword called Flame:
+     * the screen says which. Where it does not, no icon. */
+    if (n && cell->tab < 3 && cell->digit < 0 && BofGbaIconsActive()) {
         const int battle = (g_ram[0x0088] & 0x80) != 0;
         const char *page = BofMouseScreenName();   /* NULL on a page it does not know */
         const int spells = battle ? g_ram[0x0F01] == 0x12 : page && !strcmp(page, "magic list");
         for (int i = 0; i < (int)kTabs[3].count && (spells || (battle && g_ram[0x0F01] != 0x18)); i++)
-            if (!memcmp(s_name[3][i], s_name[0][cell->id], 8)) { cell->tab = spells ? 3 : -1; cell->id = i; break; }
+            if (!memcmp(s_name[3][i], s_name[cell->tab][cell->id], 8)) { cell->tab = spells ? 3 : -1; cell->id = i; break; }
     }
     return n > 0;
 }
