@@ -35,7 +35,7 @@ def main(default_ini, out):
             # One file for every system: the first program made for the player's own is the one that runs. In the AppImage,
             # --companion makes AppRun open the Companion although it has arguments.
             "program": ["Breath of Fire Companion.exe", "BreathOfFire-Linux-x64.AppImage", "Breath of Fire Companion"],
-            "args": ["--companion", "--rom", "{input:game}"],
+            "args": ["--companion", "--launcher", "--rom", "{input:game}"],     # --launcher: the window in Big Picture mode too
         },
         "config": [{
             "id": "main",

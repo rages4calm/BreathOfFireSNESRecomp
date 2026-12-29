@@ -33,6 +33,7 @@
     ],
     "args": [
       "--companion",
+      "--launcher",
       "--rom",
       "{input:game}"
     ]
