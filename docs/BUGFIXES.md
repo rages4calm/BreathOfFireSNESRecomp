@@ -96,7 +96,8 @@ On the field, the **Party rotate** button moves the leader to the back of the fr
 up; **Party rotate back** turns the other way. The field sprite and its colours follow the new leader, and so does
 everything the game reads from the first party slot, as when the order is changed in the menu. It is the same
 exchange the game's own party swap makes (`$80:E3CC`: the character's data moves, each slot keeps its place on the
-map) and it only works when you could walk: not in a menu, a message, a battle or a cutscene.
+map) and it only works when you could walk: not in a menu, a message, a battle or a cutscene. It also works in mid-step:
+each slot goes on walking the way it did, in the new character's pictures (issue 46).
 
 The two buttons are the port's own, never the SNES pad's: R3 and L3 (the stick clicks) on a controller and E and Q
 on the keyboard by default. Change them in the launcher (the Controllers page and Keyboard) or in the in-game

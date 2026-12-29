@@ -258,8 +258,8 @@ uint32 BofDefxDamageDigits(CpuState *cpu, uint32 pc24)
  * Its graphics step yields to the game's task scheduler, so it cannot be called from a hook; this repeats it:
  *  - $80:E412 exchanges the character's bytes, $0E (id), $10-$11 (sprite set), $17-$19 and $40-$77, and keeps
  *    the slot's own ($0F slot index, position, animation state);
- *  - for a front-row slot, $80:E3EC clears the animation pointer $12-$13 so the field restarts it from the new
- *    sprite set, and $84:EA92 copies the character's 16 colours ($8F:8000 + $81:F3F8[id], the $81:F416 set when
+ *  - for a front-row slot, $80:E3EC starts the animation again from the new sprite set (member_picture
+ *    below), and $84:EA92 copies the character's 16 colours ($8F:8000 + $81:F3F8[id], the $81:F416 set when
  *    $49 has $60; Nina after flag $1D and Karn while fused have their own) into both palette buffers at
  *    $0500/$0700 + 32 x slot (slot + 4 on map $56) and sets $00A3 bit 1 to upload them. */
 static uint16 rom_word(uint32 addr)
@@ -295,20 +295,62 @@ static void member_palette(uint8 *r, uint16 blk)
 
 void BofDefxMemberPalette(uint8 *r, uint16 blk) { member_palette(r, blk); }
 
+/* The picture a member shows goes with the slot, the drawings with the character. Each sprite set ($10-$11) has the
+ * same list of animations: $81:FAF7 and $81:FAFF pick from it by direction ($34), standing and walking, each with a
+ * second four for $81 & 9. slot_picture tells which one a slot shows now, member_picture starts the same one from the
+ * new character's set, as $80:C5B6 does. $80:E3EC only starts the standing one ($87:A97A): the story swaps nobody who
+ * is walking. Here people do, and slid along in the other one's picture (issue 46). */
+enum { kPictures = 20 };   /* bytes of $81:FAF7 that name an animation: 0-$12, even */
+static unsigned set_picture(unsigned set, unsigned which)
+{
+    return rom_word(0x8CDF00u + ((which + rom_word(0x8CDF00u + set)) & 0xFFFF));
+}
+
+static unsigned slot_picture(const uint8 *r, uint16 blk)
+{
+    const uint8 *const o = r + blk;
+    unsigned dir = o[0x34] & 3;
+    if (r[0x0DE7]) dir = (dir + (r[0x0DFE] >> 4)) & 3;   /* $87:A95B: the turned view */
+    if (o[0x81] & 9) dir += 4;
+    const unsigned stand = rom_word(0x81FAF7u + dir) & 0xFF, walk = rom_word(0x81FAFFu + dir) & 0xFF;
+    const unsigned set = o[0x10] | o[0x11] << 8, now = o[0x12] | o[0x13] << 8;
+    if (now == set_picture(set, walk)) return walk;
+    if (now == set_picture(set, stand)) return stand;
+    for (unsigned which = 0; which < kPictures; which += 2)
+        if (now == set_picture(set, which)) return which;
+    return stand;
+}
+
+static void member_picture(uint8 *r, uint16 blk, unsigned which)
+{
+    uint8 *const o = r + blk;
+    const unsigned set = o[0x10] | o[0x11] << 8, anim = set_picture(set, which);
+    o[0x12] = o[0x14] = (uint8)anim; o[0x13] = o[0x15] = (uint8)(anim >> 8);
+    const unsigned first = rom_word(0x8CDF00u + anim);   /* frames to show it, picture */
+    o[0x16] = (uint8)first; o[0x1C] = (uint8)(first >> 8);
+    const unsigned pic = first >> 8;
+    const unsigned shape = rom_word(0x888000u + ((pic + rom_word(0x888000u + set)) & 0xFFFF));
+    o[0x1A] = (uint8)shape; o[0x1B] = (uint8)(shape >> 8);
+    if (o[0x1F]) return;
+    const unsigned tiles = rom_word(0x8CC000u + ((pic + rom_word(0x8CC000u + set)) & 0xFFFF));
+    o[0x3A] = (uint8)tiles; o[0x3B] = (uint8)(tiles >> 8);
+}
+
 static void swap_members(uint8 *r, uint16 a, uint16 b)
 {
     static const uint8 kRanges[][2] = { { 0x0E, 1 }, { 0x10, 2 }, { 0x17, 3 }, { 0x40, 0x38 } };
+    const uint16 blk[2] = { a, b };
+    const unsigned shows[2] = { slot_picture(r, a), slot_picture(r, b) };
     for (size_t k = 0; k < sizeof kRanges / sizeof kRanges[0]; k++)
         for (unsigned i = 0; i < kRanges[k][1]; i++) {
             const uint8 t = r[a + kRanges[k][0] + i];
             r[a + kRanges[k][0] + i] = r[b + kRanges[k][0] + i];
             r[b + kRanges[k][0] + i] = t;
         }
-    const uint16 blk[2] = { a, b };
     for (int k = 0; k < 2; k++) {
         if (r[blk[k] + 0x0F] >= 4) continue;
-        r[blk[k] + 0x12] = 0; r[blk[k] + 0x13] = 0;
         member_palette(r, blk[k]);
+        member_picture(r, blk[k], shows[k]);
     }
 }
 
