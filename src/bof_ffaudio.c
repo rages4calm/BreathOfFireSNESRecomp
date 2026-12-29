@@ -9,7 +9,8 @@
  *                 unheard. The shadow is a private Apu that is never g_snes->apu:
  *                 - when Turbo goes on it is a copy of the game's chip (apu_saveload, plus the queued port
  *                   writes), and it first plays what was still in the host's cushion, so the music carries on
- *                   without a skip. Measured: with nothing sent, its output is the game's own 1x output sample
+ *                   without a skip. The cushion itself is emptied at that moment: left alone it plays over the
+ *                   shadow and then, run dry, loops its last few milliseconds (issue #45). Measured: with nothing sent, its output is the game's own 1x output sample
  *                   for sample (42 s compared), so its tempo and pitch are the game's;
  *                 - BoF's own commands are forwarded to it as the game sends them ($00:8494, the NMI's sender:
  *                   sound effects, stop, pause, fades), using the game's own port protocol and its own ack
@@ -32,7 +33,8 @@
  *                 the shadow is held: it stays the one heard at 1x too, and the game's chip comes back when the
  *                 game changes the song or the battle ends, where there is no tune left to skip.
  *   SPED UP       the original behaviour: the game's own chip, fast.
- *   MUTE          the game's chip is silent while Turbo is held (a music pack's track still plays).
+ *   MUTE          the game's chip is silent while Turbo is held (a music pack's track still plays). The cushion
+ *                 goes the same way: the shadow starts on it and fades out at once.
  *
  * A music pack's MSU-1 track already plays at 1x; with NORMAL TEMPO the shadow then carries the sound effects.
  *
@@ -160,12 +162,20 @@ static void copy_game_chip(int keep_heard)
         s_shadow->holdActive = false;
         s_shadow->held = false;
         dsp_set_output_suppressed(s_shadow->dsp, false);
-        /* At Turbo-on the game's ring still holds what the player is about to hear (the device cushion):
-         * the shadow plays it first, so the music goes on without a skip. Later copies start fresh. */
+        /* At Turbo-on the player has yet to hear the host's cushion (about 65 ms the delivery already took from
+         * the ring; the ring still has those samples behind its read position) and what is left in the ring:
+         * the shadow plays both first, so the music goes on without a skip. Later copies start fresh. */
         if (keep_heard) {
+            const uint32_t left = dsp_available(g_snes->apu->dsp), queued = RtlAudioQueuedNatives();
+            uint32_t cushion = queued > left ? queued - left : 0;
+            if (cushion > DSP_SAMPLE_RING - left) cushion = DSP_SAMPLE_RING - left;
             dsp_output_ring_save(g_snes->apu->dsp, &s_ring);
+            if (cushion > s_ring.read) cushion = s_ring.read;   /* just started: nothing older was written */
+            s_ring.read -= cushion;
             dsp_output_ring_restore(s_shadow->dsp, &s_ring);
             dsp_trimSamples(g_snes->apu->dsp, 0);   /* heard once, from the shadow */
+            RtlAudioResetDelivery();
+            FLOG("the shadow starts on %u natives of cushion and %u of the ring", cushion, left);
         } else {
             dsp_trimSamples(s_shadow->dsp, 0);
             s_declick = kDeclickNatives;    /* a new song starts mid-wave: blend into it */
@@ -333,21 +343,24 @@ static void turbo_set(int on)
     FLOG("turbo %s, mode %s", on ? "on" : "off", kNames[s_mode]);
     if (s_turbo) {
         if (s_mode == kOriginal) return;
+        if (s_mode == kNormal) arm_hooks(1);
+        RtlApuLock();                    /* the cushion and the shadow change places between two mix blocks */
         suppress_game(true);
-        if (s_mode != kNormal) return;
-        arm_hooks(1);
         s_generation = snes_mod_audio_reset_generation();
         copy_game_chip(1);
         if (s_stream != SNES_MOD_AUDIO_STREAM_INVALID && snes_mod_audio_stream_active(s_stream)) {
             snes_mod_audio_set_stream_gain(s_stream, 100);   /* back on during the release fade */
+            s_declick = kDeclickNatives;
             s_fade = 0;
         } else {
             s_stream = snes_mod_audio_play_stream(pull, NULL, kRate, 2, 100);
-            if (s_stream == SNES_MOD_AUDIO_STREAM_INVALID) {
+            if (s_stream == SNES_MOD_AUDIO_STREAM_INVALID && s_mode == kNormal) {
                 fprintf(stderr, "[ffaudio] no free audio stream: fast-forward plays the game's own sound\n");
                 suppress_game(false);
             }
         }
+        if (s_mode == kMute) snes_mod_audio_set_stream_gain(s_stream, 0);   /* ramps over the next mix block */
+        RtlApuUnlock();
     } else {
         suppress_game(false);
         arm_hooks(0);
