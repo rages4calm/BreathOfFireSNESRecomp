@@ -106,6 +106,22 @@ Where it does not draw, and why:
 - A knocked-out member's face is not dimmed in the menus, as the SNES game does not dim it there either (its
   numbers turn red).
 
+## GBA icons in the lists
+
+**Icons** (Companion Battles page, and the in-game ICONS row) is **SNES** by default. **GBA** puts the GBA version's
+8x8 icon before every item, weapon, armour, spell and dragon name in a list: the bag, shops, Equip, Magic and the
+battle's lists, in the SNES look and in the GBA one, with any translation (`src/bof_bagnames.c` for the SNES look,
+`icon_names` in `src/bof_gbaui.c` for the GBA one). The icons, their palette and the table that says which name has
+which icon are read from the same verified GBA ROM; the item and spell numbers are the same in both games. A name the
+game shows grey gets a dimmed icon. The name, its icon and its count share the eight tiles the game gave the name, so
+the letters close up a little. **GBA colours** applies to the icons too.
+
+With Battle UI = GBA as well, the top of the screen says what the spell under the cursor does, in the GBA version's
+words. Only in English, and not with Definitive balance, which changes what spells do.
+
+Without the GBA icons, Definitive names keep the hack's own gear icons. The hack has none for its boomerangs and for a
+few names of eight letters; the port draws those.
+
 ## Credit
 
 The asset locations in the USA ROM were worked out with the help of

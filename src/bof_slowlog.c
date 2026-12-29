@@ -50,7 +50,7 @@ static double ms(double seconds) { return seconds * 1000; }
 /* Options kept in their own files that change how much is drawn or done. */
 static void title_options(char *out, size_t cap)
 {
-    static const char *const names[] = { "smooth_motion", "battle_ui", "portraits", "battle_speed", "de_art", "de_names",
+    static const char *const names[] = { "smooth_motion", "battle_ui", "portraits", "icons", "battle_speed", "de_art", "de_names",
         "language", "widescreen", "stretch", "timer", "stats", "fieldguide_window", "palette_pack", "tts", "ff_music" };
     size_t at = 0;
     out[0] = 0;

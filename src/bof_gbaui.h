@@ -25,6 +25,11 @@ int BofGbaUiCommandAt(int kind, int x, int y);
 uint32_t BofGbaUiTitleInputs(uint32_t human);
 /* ... and where that press leads ($83:BF96, the bar's cursor step). */
 uint32 BofGbaUiBarMove(CpuState *cpu, uint32 pc24);
+/* Nonzero while Icons is GBA and the GBA ROM is verified (icons.txt; independent of Battle UI). */
+int BofGbaIconsActive(void);
+/* The GBA's 8x8 icon (ARGB, 0 = clear) of an item, weapon, armour, spell or dragon (tab 0-4, bof_bagnames.h), or NULL.
+ * first: the name's first character, a type icon with the Definitive names, which move some gear to another type. */
+const uint32_t *BofGbaIcon(int tab, int id, int first);
 /* Nonzero while Portraits is GBA and the GBA ROM is verified (portraits.txt; independent of Battle UI). */
 int BofGbaPortraitsActive(void);
 /* The HUD draw element: the GBA's 32x32 faces over the SNES menus' own faces, 1:1 in their place. */

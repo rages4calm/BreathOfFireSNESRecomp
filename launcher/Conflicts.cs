@@ -103,10 +103,10 @@ public static class Conflicts
         if (!files.GbaRom)
         {
             const string gba = "Needs your own Breath of Fire (USA) GBA ROM: choose it under GBA ROM above.";
-            foreach (var id in new[] { NativeConfig.BattleUiId, NativeConfig.PortraitsId })
+            foreach (var id in new[] { NativeConfig.BattleUiId, NativeConfig.PortraitsId, NativeConfig.IconsId })
                 if (V(id) == "gba") Note(gba + " Until then the SNES look stays.", id); else Block(gba, id);
         }
-        if (V(NativeConfig.BattleUiId) != "gba" && V(NativeConfig.PortraitsId) != "gba") Block("Only used when Battle UI or Portraits is GBA.", NativeConfig.GbaColorsId);
+        if (V(NativeConfig.BattleUiId) != "gba" && V(NativeConfig.PortraitsId) != "gba" && V(NativeConfig.IconsId) != "gba") Block("Only used when Battle UI, Portraits or Icons is GBA.", NativeConfig.GbaColorsId);
         if (translation && files.GbaRom && V(NativeConfig.BattleUiId) == "gba") Note($"In {name} the battle text keeps the translation's own letters.", NativeConfig.BattleUiId);
 
         // ---- settings that belong to another one

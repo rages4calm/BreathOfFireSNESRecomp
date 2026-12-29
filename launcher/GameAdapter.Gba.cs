@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Companion.Launcher.Core;
 
-/// <summary>The GBA battle UI's settings (NativeConfig.GbaRomId, NativeConfig.BattleUiId, NativeConfig.PortraitsId): a GBA ROM is saved only when it
-/// is the verified USA ROM, and Battle UI = GBA or Portraits = GBA only while one is. Both refusals appear beside the option.</summary>
+/// <summary>The GBA battle UI's settings (NativeConfig.GbaRomId, NativeConfig.BattleUiId, NativeConfig.PortraitsId, NativeConfig.IconsId): a GBA ROM is saved only when it
+/// is the verified USA ROM, and Battle UI, Portraits or Icons = GBA only while one is. The refusals appear beside the option.</summary>
 public sealed partial class GameAdapter
 {
     private const string GbaCheckTitle = "Check GBA ROM";
@@ -19,6 +19,8 @@ public sealed partial class GameAdapter
             return "Battle UI: GBA needs your own Breath of Fire (USA) GBA ROM. Choose it under GBA ROM first; Check GBA ROM says when it is verified.";
         if (Get(after, NativeConfig.PortraitsId) == "gba" && Get(before, NativeConfig.PortraitsId) != "gba" && GbaRomCheck.Check(rom).Kind != GbaRomCheck.Kind.Usa)
             return "Portraits: GBA needs your own Breath of Fire (USA) GBA ROM. Choose it under GBA ROM first; Check GBA ROM says when it is verified.";
+        if (Get(after, NativeConfig.IconsId) == "gba" && Get(before, NativeConfig.IconsId) != "gba" && GbaRomCheck.Check(rom).Kind != GbaRomCheck.Kind.Usa)
+            return "Icons: GBA needs your own Breath of Fire (USA) GBA ROM. Choose it under GBA ROM first; Check GBA ROM says when it is verified.";
         return null;
     }
 
@@ -30,8 +32,9 @@ public sealed partial class GameAdapter
         var check = GbaRomCheck.Check(rom.Trim().Trim('"'));
         var gba = values.TryGetValue(NativeConfig.BattleUiId, out var u) && u.ValueKind == JsonValueKind.String && u.GetString() == "gba";
         var faces = values.TryGetValue(NativeConfig.PortraitsId, out var f) && f.ValueKind == JsonValueKind.String && f.GetString() == "gba";
-        return check.Kind == GbaRomCheck.Kind.Usa ? (gba || faces ? check.Message + (gba ? " Battles use the GBA panels." : "") + (faces ? " Menus use the GBA portraits." : "") : null)
-            : check.Message + (gba || faces ? " The SNES look stays until it is fixed." : "");
+        var icons = values.TryGetValue(NativeConfig.IconsId, out var i) && i.ValueKind == JsonValueKind.String && i.GetString() == "gba";
+        return check.Kind == GbaRomCheck.Kind.Usa ? (gba || faces || icons ? check.Message + (gba ? " Battles use the GBA panels." : "") + (faces ? " Menus use the GBA portraits." : "") + (icons ? " Lists use the GBA icons." : "") : null)
+            : check.Message + (gba || faces || icons ? " The SNES look stays until it is fixed." : "");
     }
 
     private Task<LauncherToolResult> CheckGbaRomAsync(LauncherToolContext context)

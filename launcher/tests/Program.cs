@@ -120,6 +120,7 @@ try
     File.Delete(Path.Combine(game, "exp.txt")); File.Delete(Path.Combine(game, "gold.txt")); File.Delete(Path.Combine(game, "drop_rate.txt"));
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values[NativeConfig.PortraitsId].GetString() == "snes", "Portraits SNES by default");
+    Check(snapshot.Values[NativeConfig.IconsId].GetString() == "snes", "Icons SNES by default");
     {
         var sc = adapter.ReadSettings(profile);
         var vc = sc.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
@@ -143,6 +144,8 @@ try
             "Battle UI = GBA refused without a GBA ROM");
         Check(Refused(NativeConfig.PortraitsId, OptionValue.From("gba"), "Portraits: GBA needs your own Breath of Fire (USA) GBA ROM") && !File.Exists(Path.Combine(game, NativeConfig.PortraitsFile)),
             "Portraits = GBA refused without a GBA ROM");
+        Check(Refused(NativeConfig.IconsId, OptionValue.From("gba"), "Icons: GBA needs your own Breath of Fire (USA) GBA ROM") && !File.Exists(Path.Combine(game, NativeConfig.IconsFile)),
+            "Icons = GBA refused without a GBA ROM");
         var fake = new byte[GbaRomCheck.Size];
         System.Text.Encoding.ASCII.GetBytes("ABFE").CopyTo(fake, 0xAC);
         var fakePath = Path.Combine(root, "fake.gba");
@@ -170,9 +173,12 @@ try
             var s4 = adapter.ReadSettings(profile);
             var v4 = s4.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
             v4[NativeConfig.PortraitsId] = OptionValue.From("gba");
+            v4[NativeConfig.IconsId] = OptionValue.From("gba");
             adapter.ApplySettings(profile, v4, s4.Revision);
             Check(File.ReadAllText(Path.Combine(game, NativeConfig.PortraitsFile)).Trim() == "gba" && adapter.ReadSettings(profile).Values[NativeConfig.PortraitsId].GetString() == "gba",
                 "Portraits = GBA saved once the GBA ROM is verified");
+            Check(File.ReadAllText(Path.Combine(game, NativeConfig.IconsFile)).Trim() == "gba" && adapter.ReadSettings(profile).Values[NativeConfig.IconsId].GetString() == "gba",
+                "Icons = GBA saved once the GBA ROM is verified");
             // A GBA ROM that later goes missing never blocks other settings; the game falls back to the SNES look.
             File.WriteAllText(Path.Combine(game, NativeConfig.GbaRomFile), fakePath + "\n");
             var s3 = adapter.ReadSettings(profile);
@@ -184,6 +190,7 @@ try
             File.Delete(Path.Combine(game, NativeConfig.GbaRomFile));
             File.Delete(Path.Combine(game, NativeConfig.BattleUiFile));
             File.Delete(Path.Combine(game, NativeConfig.PortraitsFile));
+            File.Delete(Path.Combine(game, NativeConfig.IconsFile));
             snapshot = adapter.ReadSettings(profile);
         }
         else skipped.Add("GBA ROM checks (set BOF_GBA_ROM to the USA GBA ROM)");
@@ -627,7 +634,7 @@ try
         bool Blocked(IReadOnlyDictionary<string, SettingNote> notes, string id) => notes.TryGetValue(id, out var n) && n.Blocks;
         bool Noted(IReadOnlyDictionary<string, SettingNote> notes, string id) => notes.TryGetValue(id, out var n) && !n.Blocks;
         var n = With(none);
-        Check(Blocked(n, "play.de_script") && Blocked(n, "play.de_art") && !n.ContainsKey("play.de_names") && Blocked(n, "battle.ui") && Blocked(n, "battle.portraits"), "without the .ips or the GBA ROM their rows are greyed, the rest is not");
+        Check(Blocked(n, "play.de_script") && Blocked(n, "play.de_art") && !n.ContainsKey("play.de_names") && Blocked(n, "battle.ui") && Blocked(n, "battle.portraits") && Blocked(n, "battle.icons"), "without the .ips or the GBA ROM their rows are greyed, the rest is not");
         n = With(none, ("play.de_art", "on"), ("battle.ui", "gba"));
         Check(Noted(n, "play.de_art") && Noted(n, "battle.ui"), "one left on can still be turned off");
         n = With(all);
@@ -642,6 +649,7 @@ try
         Check(Blocked(n, "play.de_names") && !n.ContainsKey("play.de_art"), "Spanish leaves room for the portraits");
         n = With(all, ("battle.portraits", "gba"));
         Check(Noted(n, "play.de_art") && !n.ContainsKey("battle.gba_colors"), "GBA faces win over the Definitive ones");
+        Check(!With(all, ("battle.icons", "gba")).ContainsKey("battle.gba_colors"), "GBA colours apply to the icons alone");
         n = With(all, ("play.de_levels", "on"));
         Check(Blocked(n, "fix.nina_exp"), "Definitive levels rules out Nina's EXP fix");
         n = With(all, ("ap.enabled", "on"), ("rando.enabled", "on"));

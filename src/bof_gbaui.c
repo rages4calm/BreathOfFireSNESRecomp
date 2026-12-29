@@ -55,6 +55,8 @@
 #include "snes/ppu.h"
 #include "bof_bagnames.h"
 #include "bof_lang.h"
+#include "bof_defx.h"
+#include "bof_definitive.h"
 
 /* ---------------------------------------------------------------- the GBA ROM */
 
@@ -70,6 +72,10 @@ enum {
      * the bold 8x8 font (BG tile 126 on), the thin 8x16 font, the 32x32 portraits and the highlight colour */
     kWinTiles = 0x2D4A04, kWinPal = 0x150BE8, kSmallFont = 0x22FA68, kLargeFont = 0x231668, kBigPorts = 0x241268,
     kHilitePal = 0x1511C8,
+    /* the list icons: 39 tiles (icon 1 first), their palette, an icon number per item, weapon, armour and spell (the
+     * ids are the SNES game's), and the pointers to the spells' descriptions */
+    kIconTiles = 0x2D5524, kIconPal = 0x2D54E4, kIcons = 40, kItemIcons = 0x101062, kWeaponIcons = 0x100F74,
+    kArmourIcons = 0x100FD4, kSpellIcons = 0x1011E2, kSpellDescs = 0x14ED6C, kSpells = 0x50, kDragonIcon = 17,
 };
 
 typedef enum { kGbaNotSet, kGbaOk, kGbaMissing, kGbaWrong, kGbaUnreadable } GbaStatus;
@@ -87,6 +93,10 @@ static uint8_t s_small[224][64];         /* bold font: GBA character code - 0x20
 static uint8_t s_large[448][64];         /* thin font: two tiles a character, the bottom 32 tiles after the top */
 static uint8_t s_big[kPorts][32][32];    /* 32x32 portraits */
 static uint32_t s_win_rgb[16], s_hilite;
+static uint8_t s_icon[kIcons][64], s_icon_of[4][0xA0];
+static uint32_t s_icon_rgb[kIcons][64];
+static uint16_t s_icon_555[16];
+static uint8_t s_desc[kSpells][32];      /* GBA character codes */
 static uint16_t s_hud_555[16], s_port_555[kPorts][16], s_win_555[16], s_hilite_555;
 
 static void tile4(const uint8_t *src, uint8_t out[64])
@@ -153,6 +163,8 @@ static void decode_palettes(void)
         }
     for (int c = 0; c < 16; c++) s_win_rgb[c] = conv(s_win_555[c]);
     s_hilite = conv(s_hilite_555);
+    for (int t = 0; t < kIcons; t++)
+        for (int i = 0; i < 64; i++) s_icon_rgb[t][i] = s_icon[t][i] ? conv(s_icon_555[s_icon[t][i]]) : 0;
 }
 
 /* Checks the file and copies the art out of it. Nothing is kept but the decoded art. */
@@ -203,6 +215,19 @@ static GbaStatus load_rom(const char *path)
         for (int t = 0; t < 448; t++) tile4(rom + kLargeFont + t * 32, s_large[t]);
         for (int c = 0; c < 16; c++) s_win_555[c] = rd16le(rom + kWinPal + 2 * c) & 0x7FFF;
         s_hilite_555 = rd16le(rom + kHilitePal + 2) & 0x7FFF;
+        for (int t = 1; t < kIcons; t++) tile4(rom + kIconTiles + (t - 1) * 32, s_icon[t]);
+        for (int c = 0; c < 16; c++) s_icon_555[c] = rd16le(rom + kIconPal + 2 * c) & 0x7FFF;
+        static const struct { uint32_t at; int count; } kTables[4] = {
+            { kItemIcons, 0x80 }, { kWeaponIcons, 0x60 }, { kArmourIcons, 0x8E }, { kSpellIcons, kSpells } };
+        for (int t = 0; t < 4; t++)
+            for (int i = 0; i < kTables[t].count; i++) {
+                const uint8_t v = rom[kTables[t].at + i];
+                s_icon_of[t][i] = v < kIcons ? v : 0;
+            }
+        for (int i = 0; i < kSpells; i++) {
+            const uint32_t at = rd32le(rom + kSpellDescs + 4 * i) - 0x08000000u;
+            for (int k = 0; at < kRomSize - 32 && k < 31 && rom[at + k]; k++) s_desc[i][k] = rom[at + k];
+        }
         decode_palettes();
     }
     memset(rom, 0, kRomSize);
@@ -258,6 +283,35 @@ static void ports_set(void *ud, int v)
     char line[16];
     snprintf(line, sizeof line, "%s\n", kUiWords[v]);
     write_word("portraits.txt", line);
+}
+
+/* Icons (icons.txt): "snes" (the default, also when the file is missing) or "gba". Independent of Battle UI. */
+static int s_icons;
+static int icons_get(void *ud) { (void)ud; return s_icons; }
+static void icons_set(void *ud, int v)
+{
+    (void)ud;
+    if (v < 0 || v > 1 || v == s_icons) return;
+    if (v == 1 && s_status != kGbaOk) return;   /* GBA needs the verified ROM: the row stays on SNES */
+    s_icons = v;
+    char line[16];
+    snprintf(line, sizeof line, "%s\n", kUiWords[v]);
+    write_word("icons.txt", line);
+}
+int BofGbaIconsActive(void) { return s_icons && s_status == kGbaOk; }
+const uint32_t *BofGbaIcon(int tab, int id, int first)
+{
+    if (!BofGbaIconsActive() || tab < 0 || tab > 4 || id < 0 || (tab < 4 && id >= 0xA0)) return NULL;
+    int icon = tab == 4 ? kDragonIcon : s_icon_of[tab][id];
+    /* The Definitive names' own type icon wins: sword, rapier, dagger, spear, hammer, cane, claw, bow; clothes, robe,
+     * armour, shield, helmet. */
+    static const uint8_t kType[2][8][2] = {
+        { { 0x5B, 2 }, { 0x5C, 3 }, { 0x5F, 4 }, { 0xAF, 5 }, { 0xB9, 6 }, { 0xBA, 7 }, { 0xBC, 8 }, { 0x5E, 9 } },
+        { { 0xEB, 32 }, { 0xBD, 33 }, { 0xBF, 14 }, { 0xEA, 16 }, { 0xE7, 15 }, { 0xEC, 15 }, { 0xE8, 39 }, { 0xE9, 39 } },
+    };
+    if ((tab == 1 || tab == 2) && BofDefxNamesOn())
+        for (int i = 0; i < 8; i++) if (kType[tab - 1][i][0] == first) icon = kType[tab - 1][i][1];
+    return icon ? s_icon_rgb[icon] : NULL;
 }
 
 /* GBA colours (gba_colors.txt): "corrected" (the default, also when the file is missing) or "gba". */
@@ -683,7 +737,7 @@ static uint32_t snes_ink(const Ppu *ppu, uint16_t top, uint16_t bot)
     return c;
 }
 
-enum { kCountX = 0x058 };   /* the lower half of the "x" before a count */
+enum { kCursor = 0x27E, kCountX = 0x058 };   /* the lower half of the "x" before a count */
 
 /* One cell of a game window in the GBA style: the gradient, then the frame piece, the GBA letter or the game's pixels. */
 static void reskin_cell(const Canvas *cv, const Ppu *ppu, int r, int c, int win_r1)
@@ -765,25 +819,110 @@ static void full_names(const Canvas *cv, const Ppu *ppu, const Win *w)
  * at a narrower pitch, in the name's eight cells. */
 static void long_spells(const Canvas *cv, const Ppu *ppu, const Win *w)
 {
-    static const struct { uint8_t code[8]; const char *name; } kLong[] = {
-        { { 0xD2, 0x85, 0xDE, 0xDF, 0xE0, 0xE1, 0xE2, 0x85 }, "Rejuvenate" }, { { 0xD2, 0x81, 0x67, 0x85, 0xC4, 0x85, 0x81, 0x84 }, "RaiseDead" },
-        { { 0xD2, 0x85, 0x93, 0x95, 0x92, 0x92, 0xE3, 0xE4 }, "Resurrect" },  { { 0xCC, 0x6B, 0x6C, 0x6D, 0xD0, 0x68, 0x69, 0x6A }, "LeechPower" },
-        { { 0xC6, 0xDC, 0xDD, 0x82, 0x8C, 0x81, 0x93, 0x94 }, "Fireblast" },  { { 0xCC, 0x89, 0x87, 0x88, 0x94, 0x8E, 0xE5, 0xE6 }, "Lightning" },
-    };
     if (!s_english || !BofLangScript()) return;
     for (int r = w->r0 + 1; r + 1 < w->r1; r++)
-        for (int c = w->c0 + 1; c + 7 < w->c1; c++)
-            for (size_t i = 0; i < sizeof kLong / sizeof kLong[0]; i++) {
-                int same = 1;
-                for (int k = 0; k < 8 && same; k++)
-                    same = tile_at(r, c + k) == s_ctop[kLong[i].code[k]] && tile_at(r + 1, c + k) == s_cbot[kLong[i].code[k]];
-                if (!same) continue;
-                const int n = (int)strlen(kLong[i].name), pitch = 64 / n, x = 8 * c, y = row_y(r);
-                const uint32_t ink = snes_ink(ppu, s_map[r][c], s_map[r + 1][c]);
-                gradient(cv, x, y, 64, 16);
-                for (int k = 0; k < n; k++) small_glyph(cv, gba_code((unsigned char)kLong[i].name[k]), x + pitch * k, y + 4, ink);
-                for (int k = 0; k < 8; k++) s_done[r][c + k] = s_done[r + 1][c + k] = 1;
+        for (int c = w->c0 + 1; c + 7 < w->c1; c++) {
+            uint8_t code[8];
+            int ok = !s_done[r][c];
+            for (int k = 0; k < 8 && ok; k++) {
+                const int v = char_of(tile_at(r, c + k), tile_at(r + 1, c + k));
+                ok = v >= 0;
+                code[k] = (uint8_t)v;
             }
+            const char *name = ok ? BofBagNamesLongSpell(code) : NULL;
+            if (!name) continue;
+            const int n = (int)strlen(name), pitch = 64 / n, x = 8 * c, y = row_y(r);
+            const uint32_t ink = snes_ink(ppu, s_map[r][c], s_map[r + 1][c]);
+            gradient(cv, x, y, 64, 16);
+            for (int k = 0; k < n; k++) small_glyph(cv, gba_code((unsigned char)name[k]), x + pitch * k, y + 4, ink);
+            for (int k = 0; k < 8; k++) s_done[r][c + k] = s_done[r + 1][c + k] = 1;
+        }
+}
+
+/* One letter of a list name as it will be drawn, with its inked columns [x0, x1): the GBA's, or the game's own glyph
+ * for a letter the GBA font lacks and for the translations. */
+typedef struct Letter { uint32_t px[16][8]; int x0, x1; } Letter;
+static void letter(const Ppu *ppu, uint8_t code, uint16_t attr, uint32_t ink, Letter *l)
+{
+    memset(l, 0, sizeof *l);
+    const int ch = snes_char(code), g = s_english && ch > 0 ? gba_code(ch) : -1;
+    if (g >= 0x20) {
+        const uint8_t *p = s_small[g - 0x20];
+        for (int i = 0; i < 64; i++) if (p[i]) l->px[4 + (i >> 3)][i & 7] = ink;
+    } else if (ch != ' ') {
+        const int pal = (attr >> 10) & 7;
+        const uint32_t bg = snes_rgb(ppu, pal, 3);
+        for (int half = 0; half < 2; half++) {
+            uint8_t t[64];
+            snes_tile(ppu, half ? s_cbot[code] : s_ctop[code], t);
+            for (int i = 0; i < 64; i++) {
+                const uint32_t c = snes_rgb(ppu, pal, t[i]);
+                if (t[i] && c != bg) l->px[8 * half + (i >> 3)][i & 7] = c;
+            }
+        }
+    }
+    l->x0 = 8; l->x1 = 0;
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 8; x++) if (l->px[y][x]) { if (x < l->x0) l->x0 = x; if (x + 1 > l->x1) l->x1 = x + 1; }
+    if (l->x1 <= l->x0) { l->x0 = 0; l->x1 = 3; }
+}
+
+static int s_spell_at;   /* the spell the list's cursor points at in this picture, or -1 */
+
+/* Icons = GBA: every item, gear, spell and dragon name in a list cell, with its icon before it as on the GBA. The name
+ * and its count share the cell's eight tiles with the icon, so the letters close up when they have to. */
+static void icon_names(const Canvas *cv, const Ppu *ppu, const Win *w)
+{
+    for (int r = w->r0 + 1; r + 1 < w->r1; r++)
+        for (int c = w->c0 + 1; c + 7 < w->c1; c++) {
+            if (s_done[r][c]) continue;
+            const int before = char_of(tile_at(r, c - 1), tile_at(r + 1, c - 1));
+            if (before >= 0 && before != 0x7F) continue;
+            uint16_t top[8], bot[8];
+            for (int k = 0; k < 8; k++) { top[k] = s_map[r][c + k]; bot[k] = s_map[r + 1][c + k]; }
+            BofBagCell cell;
+            if (!BofBagNamesCell(top, bot, &cell)) continue;
+            if (cell.tab == 3 && (tile_at(r, c - 1) == kCursor || tile_at(r + 1, c - 1) == kCursor + 1)) s_spell_at = cell.id;
+            const uint32_t *icon = BofGbaIcon(cell.tab, cell.id, cell.name[0]);
+            if (!icon) continue;
+            uint8_t text[12];
+            Letter l[16];
+            int len = BofBagNamesText(&cell, text), width = 0, digit_w = 0, digit_i = 14, gap;
+            const uint32_t ink = snes_ink(ppu, top[0], bot[0]);
+            if (cell.digit >= 0) {
+                letter(ppu, 'x' - 'a' + 0x81, top[0], ink, &l[14]);
+                letter(ppu, (uint8_t)cell.digit, top[0], ink, &l[15]);
+                digit_w = l[14].x1 - l[14].x0 + l[15].x1 - l[15].x0 + 1;
+            }
+            for (;;) {
+                width = 0;
+                for (int k = 0; k < len; k++) { letter(ppu, text[k], top[0], ink, &l[k]); width += l[k].x1 - l[k].x0; }
+                const int room = 64 - 9 - (digit_w ? digit_w + (digit_i == 14 ? 2 : 1) : 0);
+                for (gap = 2; gap >= 0 && width + gap * (len - 1) > room; gap--) {}
+                const int shorter = gap >= 0 ? len : BofBagNamesDropType(&cell, text, len);
+                if (gap < 0 && shorter == len && digit_w && digit_i == 14) {   /* no room for the count's "x": the bare digit */
+                    digit_i = 15;
+                    digit_w = l[15].x1 - l[15].x0;
+                    continue;
+                }
+                if (gap >= 0 || shorter == len) break;
+                len = shorter;
+            }
+            if (gap < 0) continue;   /* it will not fit: the name alone */
+            const int x0 = 8 * c, y0 = row_y(r), dim = ink != s_win_rgb[1];
+            gradient(cv, x0, y0, 64, 16);
+            for (int i = 0; i < 64; i++)
+                if (icon[i]) plot(cv, x0 + (i & 7), y0 + 4 + (i >> 3), dim ? 0xFF000000u | ((icon[i] >> 1) & 0x7F7F7Fu) : icon[i]);
+            int x = x0 + 9;
+            for (int k = 0; k < len + (digit_w ? 16 - digit_i : 0); k++) {
+                const Letter *q = k < len ? &l[k] : &l[digit_i + k - len];
+                if (k == len) x = x0 + 64 - digit_w;
+                for (int y = 0; y < 16; y++)
+                    for (int gx = q->x0; gx < q->x1; gx++) if (q->px[y][gx]) plot(cv, x + gx - q->x0, y0 + y, q->px[y][gx]);
+                x += q->x1 - q->x0 + (k < len ? gap : 1);
+            }
+            for (int k = 0; k < 8; k++) s_done[r][c + k] = s_done[r + 1][c + k] = 1;
+        }
 }
 
 /* Frame pieces no window was found from: a member box or a window with only a sliver showing beside another one. On the
@@ -804,9 +943,13 @@ static void leftovers(const Canvas *cv, const Ppu *ppu, int box_r)
 static void reskin_windows(const Canvas *cv, const Ppu *ppu, int hide_from_row)
 {
     memset(s_done, 0, sizeof s_done);
+    s_spell_at = -1;
+    const int icons = BofGbaIconsActive();
+    if (icons) BofBagNamesNewPicture();
     for (int i = 0; i < s_nwins; i++) {
         const Win *w = &s_wins[i];
         if (hide_from_row >= 0 && w->r0 >= hide_from_row) continue;
+        if (icons) icon_names(cv, ppu, w);
         full_names(cv, ppu, w);
         long_spells(cv, ppu, w);
         for (int r = w->r0; r <= w->r1; r++)
@@ -953,12 +1096,9 @@ static void draw_header(const Canvas *cv, const Ppu *ppu, unsigned blk)
     for (int i = 0; lv[i]; i++) large_glyph(cv, gba_code(lv[i]), tx + 8 * (name_cells + 1 + i), ty, s_win_rgb[1]);
 }
 
-/* A GBA message-style window (one line, three tiles tall) with its text centred, right-aligned to x1 or left from x0. */
-static void message_window(const Canvas *cv, const char *text, int x0, int x1, int y0)
+/* An empty GBA message-style window, three tiles tall. */
+static void line_window(const Canvas *cv, int x0, int y0, int cells)
 {
-    const int n = (int)strlen(text), inner = n + 4 > 8 ? n + 4 : 8, cells = inner + 2;
-    if (x1 > 0) x0 = x1 - 8 * cells;
-    if (x0 < 0) x0 = 0;
     gradient(cv, x0, y0, 8 * cells, 24);
     for (int c = 0; c < cells; c++) {
         const int x = x0 + 8 * c;
@@ -966,6 +1106,26 @@ static void message_window(const Canvas *cv, const char *text, int x0, int x1, i
         else if (c == cells - 1) { win_tile(cv, 0x4C, x, y0, 0, 8); win_tile(cv, 0x4E, x, y0 + 8, kFlipH, 8); win_tile(cv, 0x4C, x, y0 + 16, kFlipV, 8); }
         else { win_tile(cv, 0x4D, x, y0, 0, 8); win_tile(cv, 0x4D, x, y0 + 16, kFlipV, 8); }
     }
+}
+
+/* The GBA's one line about the spell under the cursor, across the top of the battle as on the GBA. Its own words, so
+ * only in English, and not with the Definitive balance, which changes what spells do. */
+static void spell_window(const Canvas *cv)
+{
+    if (s_spell_at < 0 || s_spell_at >= kSpells || !s_english || BofDeBalanceOn()) return;
+    const uint8_t *d = s_desc[s_spell_at];
+    if (!d[0] || (d[0] == 0x2D && d[1] == 0x5C)) return;   /* "Dummy" */
+    line_window(cv, 0, 8, 32);
+    for (int k = 0; d[k]; k++) small_glyph(cv, d[k], 8 + 8 * k, 16, s_win_rgb[1]);
+}
+
+/* The same with its text centred, right-aligned to x1 or left from x0. */
+static void message_window(const Canvas *cv, const char *text, int x0, int x1, int y0)
+{
+    const int n = (int)strlen(text), inner = n + 4 > 8 ? n + 4 : 8, cells = inner + 2;
+    if (x1 > 0) x0 = x1 - 8 * cells;
+    if (x0 < 0) x0 = 0;
+    line_window(cv, x0, y0, cells);
     small_text(cv, text, x0 + 8 + 4 * (inner - n), y0 + 8);
 }
 
@@ -1167,6 +1327,7 @@ int BofGbaUiDraw(uint32_t *px, int stride, int w, int h)
         }
         s_mask_on = 0;
         reskin_windows(&cv, ppu, -1);
+        spell_window(&cv);
         battle_faces(&cv);
         if (s_nwins) drew = 1;
     }
@@ -1463,12 +1624,16 @@ void BofGbaUiOnMachineReady(void)
     e = getenv("BOF_PORTRAITS");   /* tests; never saved */
     if (e) snprintf(word, sizeof word, "%s", e);
     s_ports = !strcmp(word, "gba");
+    read_first_line("icons.txt", word, sizeof word);
+    e = getenv("BOF_ICONS");   /* tests; never saved */
+    if (e) snprintf(word, sizeof word, "%s", e);
+    s_icons = !strcmp(word, "gba");
     read_first_line("gba_rom.txt", s_path, sizeof s_path);
     e = getenv("BOF_GBA_ROM");
     if (e) snprintf(s_path, sizeof s_path, "%s", e);
     s_status = load_rom(s_path);
     update_label();
-    if (s_status != kGbaNotSet && (s_gba || s_ports || s_status != kGbaOk)) log_status();
+    if (s_status != kGbaNotSet && (s_gba || s_ports || s_icons || s_status != kGbaOk)) log_status();
 
     SnesSettingItem it;
     memset(&it, 0, sizeof it);
@@ -1510,6 +1675,20 @@ void BofGbaUiOnMachineReady(void)
     it.help = "GBA: the party's faces in the menus (the party list, Equip, Magic, ST, Order, Swap) are the Game Boy Advance "
               "version's, the same size and place as the SNES ones. Works with either Battle UI. Needs your own Breath "
               "of Fire (USA) GBA ROM; until then it stays SNES. Applies at once.";
+    snes_settings_menu_add(&it);
+
+    memset(&it, 0, sizeof it);
+    it.kind = kSnesSetting_Choice;
+    it.label = "ICONS";
+    it.choices = kUiTexts;
+    it.count = 2;
+    it.get = icons_get;
+    it.set = icons_set;
+    it.dimmed = ui_dimmed;
+    it.indent = 1;
+    it.help = "GBA: items, weapons, armour and spells get the Game Boy Advance version's icons in every list: the bag, "
+              "shops, Equip, Magic and battle. With Battle UI on GBA, battles also say what the chosen spell does. "
+              "Needs your own Breath of Fire (USA) GBA ROM; until then it stays SNES. Applies at once.";
     snes_settings_menu_add(&it);
 
 #ifdef _WIN32

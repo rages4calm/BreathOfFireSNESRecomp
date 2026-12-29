@@ -178,6 +178,9 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 - **GBA portraits** (optional, Portraits: SNES / GBA): the GBA version's faces in the menus' party list, Equip,
   Magic, ST, Order and Swap, same size and place as the SNES faces; works with either battle look. Same GBA ROM
   ([docs/GBA_BATTLE_UI.md](docs/GBA_BATTLE_UI.md#gba-portraits-in-the-snes-menus)).
+- **GBA icons** (optional, Icons: SNES / GBA): the GBA version's item, gear and spell icons in every list, and in
+  GBA-look battles its line about what each spell does. Same GBA ROM
+  ([docs/GBA_BATTLE_UI.md](docs/GBA_BATTLE_UI.md#gba-icons-in-the-lists)).
 
 ### Play
 - **Text speed:** Original, Fast or Instant.
