@@ -498,7 +498,7 @@ try
     // ---- inventory and bug-fix rows: one word file each, original by default
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values["items.full_bag"].GetString() == "off" && snapshot.Values["fix.nina_exp"].GetString() == "original" && snapshot.Values["fix.damage_overflow"].GetString() == "off"
-        && snapshot.Values["items.auto_sort"].GetString() == "off" && snapshot.Values["menu.equip"].GetString() == "on" && snapshot.Values["menu.acc_help"].GetString() == "on", "inventory and fix rows default to the original; equip compare on");
+        && snapshot.Values["items.auto_sort"].GetString() == "off" && snapshot.Values["menu.equip"].GetString() == "on" && snapshot.Values["menu.acc_help"].GetString() == "on" && snapshot.Values["menu.take_off"].GetString() == "off", "inventory and fix rows default to the original; equip compare on");
     values = snapshot.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
     values["items.full_bag"] = OptionValue.From("on");
     values["fix.nina_exp"] = OptionValue.From("smooth");
@@ -506,9 +506,10 @@ try
     values["items.auto_sort"] = OptionValue.From("on");
     values["menu.equip"] = OptionValue.From("off");
     values["menu.acc_help"] = OptionValue.From("off");
+    values["menu.take_off"] = OptionValue.From("on");
     adapter.ApplySettings(profile, values, snapshot.Revision);
     Check(File.ReadAllText(Path.Combine(game, "bag_sort.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "menu_equip.txt")).Trim() == "off", "bag_sort.txt and menu_equip.txt written");
-    Check(File.ReadAllText(Path.Combine(game, "menu_acchelp.txt")).Trim() == "off", "menu_acchelp.txt written");
+    Check(File.ReadAllText(Path.Combine(game, "menu_acchelp.txt")).Trim() == "off" && File.ReadAllText(Path.Combine(game, "menu_takeoff.txt")).Trim() == "on", "menu_acchelp.txt and menu_takeoff.txt written");
     Check(File.ReadAllText(Path.Combine(game, "full_bag.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "nina_exp.txt")).Trim() == "smooth" && File.ReadAllText(Path.Combine(game, "fix_damage_overflow.txt")).Trim() == "on", "the words the game reads are written");
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values["items.full_bag"].GetString() == "on" && snapshot.Values["fix.nina_exp"].GetString() == "smooth"

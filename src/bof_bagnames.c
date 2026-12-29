@@ -211,6 +211,12 @@ static int find_name(const uint8_t *shown, int n, uint8_t out[9], int *tab, int 
 }
 
 static int s_clip_y0, s_clip_y1 = 224;   /* picture rows a redraw may touch: the stretch being scanned */
+/* One canvas column, half a picture pixel wide. */
+static void put_half(uint32_t *px, int stride, int w, int h, int x2, int y, uint32_t c)
+{
+    if (y < s_clip_y0 || y >= s_clip_y1 || x2 < 0 || y < 0 || x2 >= w || 2 * y + 1 >= h) return;
+    px[2 * y * stride + x2] = px[(2 * y + 1) * stride + x2] = c;
+}
 static void put(uint32_t *px, int stride, int w, int h, int x, int y, uint32_t c)
 {
     if (y < s_clip_y0 || y >= s_clip_y1) return;
@@ -315,7 +321,7 @@ static int draw_cell(const Ppu *ppu, uint32_t *px, int stride, int w, int h, int
         glyph(ppu, cell->digit, &count[1]);
         count_w = (count[0].x1 - count[0].x0) + 1 + (count[1].x1 - count[1].x0);
     }
-    int gap = 1;
+    int gap = 1, squeeze = 0;
     for (;;) {
         int ink = icon ? g[0].x1 - g[0].x0 + 1 : 0;   /* a pixel more air after an icon */
         n = icon;
@@ -328,7 +334,11 @@ static int draw_cell(const Ppu *ppu, uint32_t *px, int stride, int w, int h, int
             count_w = count[1].x1 - count[1].x0;
             continue;
         }
-        if (shorter == len) return 0;
+        if (shorter == len) {
+            if (!gba || cell->tab != 3 || len <= 8) return 0;
+            squeeze = ink - (g[0].x1 - g[0].x0 + 1);   /* Rejuvenate, LeechPower: the letters' width, made to fit */
+            break;
+        }
         len = shorter;
     }
     const uint32_t bg = rgb(ppu, pal, 3), white = rgb(ppu, pal, 1);
@@ -336,6 +346,18 @@ static int draw_cell(const Ppu *ppu, uint32_t *px, int stride, int w, int h, int
     for (int y = 0; y < 16; y++)
         for (int x = 0; x < 64; x++) put(px, stride, w, h, ox + sx + x, sy + y, bg);
     int x = 0;
+    if (squeeze) {
+        const int at = g[0].x1 - g[0].x0 + 2, room = 2 * (64 - at);
+        for (int to = 0; to < room; to++) {
+            int from = to * squeeze / room, i = 1;
+            while (from >= g[i].x1 - g[i].x0) { from -= g[i].x1 - g[i].x0; i++; }
+            for (int y = 0; y < 16; y++) {
+                const uint8_t v = g[i].px[y][g[i].x0 + from];
+                if (v != 3 && v != 0) put_half(px, stride, w, h, 2 * (ox + sx + at) + to, sy + y, rgb(ppu, pal, v));
+            }
+        }
+        n = 1;
+    }
     for (int i = 0; i < n + (count_w ? 2 - count_i : 0); i++) {
         const Glyph *q = i < n ? &g[i] : &count[i - n + count_i];
         if (i == n) x = 64 - count_w;

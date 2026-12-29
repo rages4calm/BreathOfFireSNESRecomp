@@ -56,6 +56,7 @@
 #include "bof_bagnames.h"
 #include "bof_lang.h"
 #include "bof_defx.h"
+#include "bof_debalance.h"
 #include "bof_definitive.h"
 
 /* ---------------------------------------------------------------- the GBA ROM */
@@ -498,6 +499,15 @@ static void plot(const Canvas *cv, int x, int y, uint32_t c)
     cv->px[(cy + 1) * cv->stride + cx] = v; cv->px[(cy + 1) * cv->stride + cx + 1] = v;
 }
 
+/* One canvas column, half a picture pixel wide, of picture row y. */
+static void plot_half(const Canvas *cv, int x2, int y, uint32_t c)
+{
+    if (x2 < 0 || x2 > 511 || y < 0 || y > 223 || (s_mask_on && s_other[cell_row_of(y)][x2 >> 4])) return;
+    const int cx = cv->ox + x2, cy = 2 * y;
+    if (cx < 0 || cx >= cv->w || cy + 1 >= cv->h) return;
+    cv->px[cy * cv->stride + cx] = cv->px[(cy + 1) * cv->stride + cx] = lit(cv, c);
+}
+
 /* HUD tile t at (x, y); mask 1: every opaque pixel, 2: only the digit ink (colours 1 and 3). */
 static void put_tile(const Canvas *cv, int t, int x, int y, int hflip, int mask)
 {
@@ -908,12 +918,21 @@ static void icon_names(const Canvas *cv, const Ppu *ppu, const Win *w)
                 if (gap >= 0 || shorter == len) break;
                 len = shorter;
             }
-            if (gap < 0) continue;   /* it will not fit: the name alone */
+            const int squeeze = gap < 0 && cell.tab == 3 && len > 8;   /* Rejuvenate, LeechPower: a little narrower */
+            if (gap < 0 && !squeeze) continue;   /* it will not fit: the name alone */
             const int x0 = 8 * c, y0 = row_y(r), dim = ink != s_win_rgb[1];
             gradient(cv, x0, y0, 64, 16);
             for (int i = 0; i < 64; i++)
                 if (icon[i]) plot(cv, x0 + (i & 7), y0 + 4 + (i >> 3), dim ? 0xFF000000u | ((icon[i] >> 1) & 0x7F7F7Fu) : icon[i]);
             int x = x0 + 9;
+            if (squeeze) {   /* `width` picture pixels of letters on the 110 canvas columns left, which are half as wide */
+                for (int to = 0; to < 110; to++) {
+                    int from = to * width / 110, k = 0;
+                    while (from >= l[k].x1 - l[k].x0) { from -= l[k].x1 - l[k].x0; k++; }
+                    for (int y = 0; y < 16; y++) if (l[k].px[y][l[k].x0 + from]) plot_half(cv, 2 * x + to, y0 + y, l[k].px[y][l[k].x0 + from]);
+                }
+                len = 0;
+            }
             for (int k = 0; k < len + (digit_w ? 16 - digit_i : 0); k++) {
                 const Letter *q = k < len ? &l[k] : &l[digit_i + k - len];
                 if (k == len) x = x0 + 64 - digit_w;
@@ -1108,11 +1127,62 @@ static void line_window(const Canvas *cv, int x0, int y0, int cells)
     }
 }
 
-/* The GBA's one line about the spell under the cursor, across the top of the battle as on the GBA. Its own words, so
- * only in English, and not with the Definitive balance, which changes what spells do. */
+/* The number a spell's effect routine starts with (LDX #n), from the handler table $84:CE5D; 0 when it has none. */
+static unsigned effect_amount(int effect)
+{
+    const uint8_t *t = RomPtr(0x84CE5Du + (uint32_t)effect * 2);
+    uint32_t pc = 0x840000u | (uint32_t)(t[0] | t[1] << 8);
+    const uint8_t *p = RomPtr(pc);
+    if (p[0] == 0xAD && p[3] == 0x10 && p[5] == 0x4C) { pc += 8; p += 8; }   /* Jolt's first asks which kind of cast it is */
+    uint16 v;
+    if (p[0] != 0xA2) return 0;
+    return BofDeBalanceOp(pc, &v) ? v : (unsigned)(p[1] | p[2] << 8);
+}
+
+/* What a spell does, in our words, from the running game's own record (17 bytes at $8B:900C: +8 the flags, bit 0 all
+ * targets, bit 6 usable in battle; +$0A the element; +$0F the effect) and its effect routine. At most 30 letters. */
+static int spell_line(int id, char out[40])
+{
+    static const struct { uint8_t effect; const char *text; } kSay[] = {
+        { 0x05, "Revives an ally with 1 HP." },      { 0x06, "Revives an ally with full HP." }, { 0x07, "Cures every status ailment." },
+        { 0x08, "Raises an ally's defense." },       { 0x09, "Raises the party's defense." },   { 0x0A, "Cuts magic damage to an ally." },
+        { 0x0B, "Reflects one spell back." },        { 0x0C, "Raises an ally's speed." },       { 0x0D, "Raises an ally's fate a lot." },
+        { 0x0E, "Raises an ally's attack a lot." },  { 0x0F, "Puts an enemy to sleep." },       { 0x10, "Seals an enemy's magic." },
+        { 0x11, "Lowers an enemy's speed." },        { 0x12, "Blocks one spell on an ally." },  { 0x2A, "May kill an enemy outright." },
+        { 0x2B, "May stop an enemy for a while." },  { 0x2C, "Drains HP from an enemy." },      { 0x2D, "Drains AP from an enemy." },
+        { 0x49, "Lets the party run away." },        { 0x4F, "Keeps enemies away on the map." },
+    };
+    static const struct { uint8_t bit; const char *name; } kElement[] = {
+        { 0x40, "Fire" }, { 0x20, "Ice" }, { 0x10, "Bolt" }, { 0x80, "Holy" }, { 0x02, "Wind" }, { 0x01, "Earth" },
+    };
+    const uint8_t *r = RomPtr(0x8B900Cu + (uint32_t)id * 17);
+    const int all = r[8] & 0x01, e = r[0x0F];
+    if (!(r[8] & 0x40)) { snprintf(out, 40, "Not for battles."); return 1; }
+    if (e == 0x03) { snprintf(out, 40, "Restores all HP: %s.", all ? "all allies" : "one ally"); return 1; }
+    for (size_t i = 0; i < sizeof kSay / sizeof kSay[0]; i++)
+        if (kSay[i].effect == e) { snprintf(out, 40, "%s", kSay[i].text); return 1; }
+    const unsigned n = e < 0x4E ? effect_amount(e) : 0;
+    if (!n || (e >= 0x35 && e <= 0x39)) return 0;   /* Gobi's sea magic and what the game never lists */
+    if (e <= 0x04) { snprintf(out, 40, "Restores %u HP: %s.", n, all ? "all allies" : "one ally"); return 1; }
+    const char *what = "Magic";
+    for (size_t i = 0; i < sizeof kElement / sizeof kElement[0]; i++) if (r[0x0A] & kElement[i].bit) { what = kElement[i].name; break; }
+    const int undead = e >= 0x13 && e <= 0x15;
+    snprintf(out, 40, "%s, power %u: %s.", undead ? "Holy" : what, n, undead ? all ? "all undead" : "one undead" : all ? "all enemies" : "one enemy");
+    return 1;
+}
+
+/* One line about the spell under the cursor, across the top of the battle as on the GBA. The GBA's own words, so only in
+ * English; with the Definitive balance, which changes what spells do, ours from what they do now. */
 static void spell_window(const Canvas *cv)
 {
-    if (s_spell_at < 0 || s_spell_at >= kSpells || !s_english || BofDeBalanceOn()) return;
+    if (s_spell_at < 0 || s_spell_at >= kSpells || !s_english) return;
+    if (BofDeBalanceOn()) {
+        char line[40];
+        if (!spell_line(s_spell_at, line)) return;
+        line_window(cv, 0, 8, 32);
+        small_text(cv, line, 8, 16);
+        return;
+    }
     const uint8_t *d = s_desc[s_spell_at];
     if (!d[0] || (d[0] == 0x2D && d[1] == 0x5C)) return;   /* "Dummy" */
     line_window(cv, 0, 8, 32);

@@ -178,6 +178,7 @@ static void BofBeforeRunFrame(void)
     BofBattleSpeedBeforeFrame();
     BofDeBalanceBeforeFrame();   /* the members' stats after the Definitive balance changes (src/bof_debalance.c) */
     BofAssistBeforeFrame();      /* god mode and max stats (src/bof_assist.c) */
+    BofMenuInfoBeforeFrame();    /* take off gear on the Equip screen (src/bof_menuinfo.c) */
 }
 
 static void BofOnShutdown(void)

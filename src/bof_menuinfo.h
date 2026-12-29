@@ -10,6 +10,8 @@ extern "C" {
 
 void BofMenuInfoOnMachineReady(void);
 /* HUD draw (src/bof_hud.c): canvas w x h (twice the field), `pillar` = field columns left of the game's 256. */
+/* Every frame, before the game's: the Equip screen's take off gear switch. */
+void BofMenuInfoBeforeFrame(void);
 int BofMenuInfoDraw(uint32_t *px, int stride, int w, int h, int pillar);
 
 #ifdef __cplusplus

@@ -117,7 +117,8 @@ game shows grey gets a dimmed icon. The name, its icon and its count share the e
 the letters close up a little. **GBA colours** applies to the icons too.
 
 With Battle UI = GBA as well, the top of the screen says what the spell under the cursor does, in the GBA version's
-words. Only in English, and not with Definitive balance, which changes what spells do.
+words. Only in English. With Definitive balance, which changes what spells do, the line is the port's own instead, made
+from the running game's data: what the spell does, how much, and whether it reaches one or all.
 
 Without the GBA icons, Definitive names keep the hack's own gear icons. The hack has none for its boomerangs and for a
 few names of eight letters; the port draws those.

@@ -202,7 +202,8 @@ menu (Esc, or Select+L on a pad); you never have to edit a config file.
 ### Menus and information
 - **Shop compare:** the ATK/DEF change for every member who can wear the highlighted item, and how many
   you already own. From 16:9 it sits in the right widescreen margin, clear of the shop's own windows.
-- **Equip compare:** green/red stat changes for any gear.
+- **Equip compare:** green/red stat changes for any gear. **Take off gear** (optional): an empty place in the list
+  takes off a weapon, shield, armour or helmet, as the original does for accessories.
 - **Status:** EXP to the next level. **Magic:** spell info. **Help:** accessory effect lines (e.g. ATK +10).
 - **Items:** full 64-slot bag from the start, SORT ITEMS NOW and optional auto-sort.
 - **Enemy HP bars** (or bars and numbers) in battle.

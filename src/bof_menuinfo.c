@@ -1,6 +1,7 @@
 /* Better menus (M11): small notes the HUD layer draws inside the game's own menu windows. Presentation only: nothing
  * here writes WRAM, VRAM or a register, so replays, rewind, save states and netplay are untouched, and with every
- * switch off the picture is the original's.
+ * switch off the picture is the original's. The one exception is Take off gear (off by default), which helps the game's
+ * own slot question along: see "take off gear" below.
  *
  *   Shop compare  (on)   buy list of an equipment shop: for every member who can equip the highlighted item, the
  *                        change it makes to ATK (weapons), DEF (armour) or the stat an accessory moves; "E" when it
@@ -62,7 +63,7 @@
 #include "bof_hud.h"
 #include "bof_mouse.h"
 
-enum { kCompare, kExpNext, kSpell, kOwned, kEquip, kAccHelp, kOptions };
+enum { kCompare, kExpNext, kSpell, kOwned, kEquip, kTakeOff, kAccHelp, kOptions };
 
 typedef struct Option { const char *file, *label, *help; int value; } Option;
 static Option s_opt[kOptions] = {
@@ -79,6 +80,10 @@ static Option s_opt[kOptions] = {
     { "menu_equip.txt", "EQUIP: COMPARE GEAR",
       "On the Equip screen, with the cursor on gear the member can wear, shows how ATK, DEF, ACT, INT and FATE "
       "would change, beside each stat. Applies at once.", 1 },
+    { "menu_takeoff.txt", "EQUIP: TAKE OFF GEAR",
+      "On: on the Equip screen, pick an empty place in the item list, then move the slot cursor up to the weapon, shield, "
+      "armour or helmet and press A: that piece goes into the empty place. The original does this for the two Etc. slots "
+      "only. Applies at once.", 0 },
     { "menu_acchelp.txt", "HELP: EFFECT LINES",
       "In the item menu's ? help, adds the effect the game gives an accessory but never states (e.g. ATK +10). Only "
       "effects checked in the game's code. Applies at once.", 1 },
@@ -444,6 +449,8 @@ static void draw_magic(const Canvas *c)
     if (id != 1 && id != 3 && g_ram[b + 0x4A] < r[0x0E]) return;   /* not learned yet: the game shows a blank */
     char line[40];
     const char *elem = r[0x0A] & 0x40 ? "FIRE " : r[0x0A] & 0x20 ? "ICE " : "";
+    if (!*elem && BofDeBalanceOn())   /* the Definitive balance gives these a meaning; healing carries the holy bit too */
+        elem = r[0x0F] >= 0x13 && r[0x0F] <= 0x15 ? "HOLY " : r[0x0A] & 0x10 ? "BOLT " : r[0x0A] & 0x01 ? "EARTH " : r[0x0A] & 0x02 ? "WIND " : "";
     const char *where = (r[8] & 0xC0) == 0xC0 ? "FIELD+BATTLE" : (r[8] & 0x80) ? "FIELD ONLY" : "BATTLE ONLY";
     snprintf(line, sizeof line, "%s %s%s%s", r[8] & 0x01 ? "ALL" : "ONE", elem, where, r[8] & 0x20 ? " +KO" : "");
     box(c, 12, 199, 232, 12);
@@ -482,8 +489,11 @@ static void draw_equip(const Canvas *c, int phase)
         w = rd16(0x5140 + idx * 2);
         acc = g_ram[0x0F04] ? 0x46 : 0x44;   /* an accessory: the Etc. slot the game's cursor will offer */
     }
-    if (!((w >> 8) & 0x0F)) return;
-    const int slot = classify(w, id);
+    const int none = !((w >> 8) & 0x0F);
+    if (none && phase != 2) return;
+    /* An empty place, once the game asks which slot: what taking that piece off changes. */
+    const int slot = !none ? classify(w, id) : g_ram[0x0F04] >= 0xFB ? g_ram[0x0F04] - 0xFB : 5;
+    if (none) w = 0;
     if (slot < 0) return;
     uint8_t b[0xA0];
     memcpy(b, &g_ram[blk], sizeof b);
@@ -511,6 +521,54 @@ static void draw_equip(const Canvas *c, int phase)
                 blk, id, w, slot, acc, before.atk, after.atk, before.def, after.def, before.act, after.act,
                 before.intl, after.intl, before.fate, after.fate);
     }
+}
+
+/* ---------------------------------------------------------------- take off gear */
+
+/* Picking an empty place in the Equip list, the game takes it for an accessory and asks which Etc. slot ($0F03 = $0A,
+ * $87:C5D3): the two swap, so the accessory comes off. Its answer is slot number 5 + $0F04 for the swap ($80:DD1D: 0
+ * weapon, 2 shield, 3 body, 4 helmet, 5 and 6 Etc.), and the slot cursor stands at tilemap offset $0F1D + $0F04 * $0F1F
+ * of the page at $7E:2000. So the four other slots need only the numbers: $0F04 = slot - 5 as a byte, $0F1D the place
+ * of that slot's own label and $0F1F = 0. The game then draws, takes, swaps and recalculates by itself. An empty weapon,
+ * shield, body or helmet word is one its stat math ($80:DDB8), names and battles already handle. */
+enum { kEtcAt = 0x0344, kEtcStep = 0x1C };
+static const struct { uint8_t cur; uint16_t at; } kGearAt[2][2] = {   /* the page's first two rows, left and right */
+    { { 0xFB, 0x0244 }, { 0xFD, 0x0260 } }, { { 0xFE, 0x02C4 }, { 0xFF, 0x02E0 } },
+};
+static void slot_cursor(unsigned at, int show)   /* $80:D7D4 and $80:D7E7 */
+{
+    const uint16_t top = show ? 0x227E : 0x2003, bot = show ? 0x227F : 0x2003;
+    g_ram[0x2000 + at] = (uint8_t)top; g_ram[0x2001 + at] = (uint8_t)(top >> 8);
+    g_ram[0x2040 + at] = (uint8_t)bot; g_ram[0x2041 + at] = (uint8_t)(bot >> 8);
+}
+static void slot_base(unsigned at, int step) { g_ram[0x0F1D] = (uint8_t)at; g_ram[0x0F1E] = (uint8_t)(at >> 8); g_ram[0x0F1F] = (uint8_t)step; }
+
+void BofMenuInfoBeforeFrame(void)
+{
+    if (!BofMouseMenuPageOpen() || g_ram[0x0F02] != 0x20) return;
+    const int cur = g_ram[0x0F04], gear = cur >= 0xFB;
+    if (g_ram[0x0F03] != 0x0A) {   /* answered or left: the Etc. numbers again */
+        if (gear) { g_ram[0x0F04] = 0; slot_base(kEtcAt, kEtcStep); }
+        return;
+    }
+    if (g_ram[0x0F15] & 0x0F) return;   /* a real accessory */
+    if (!gear && (!s_opt[kTakeOff].value || cur > 1)) return;
+    /* A used-up place can keep its old number with a count of 0. The swap moves the whole word: make it empty. */
+    const int idx = g_ram[0x0F12] + g_ram[0x0F10] * 3 + g_ram[0x0F0F];
+    if (idx < 64 && !(g_ram[0x5141 + idx * 2] & 0x0F)) g_ram[0x5140 + idx * 2] = g_ram[0x5141 + idx * 2] = 0;
+    int row = 2, col = cur & 1;
+    for (int k = 0; k < 4 && gear; k++) if (kGearAt[k >> 1][k & 1].cur == cur) { row = k >> 1; col = k & 1; }
+    const int was = row * 2 + col, press = g_ram[0x0CA9] & g_ram[0x0CAB];   /* the d-pad as $87:D244 reads it */
+    if (press & 0x08) row = (row + 2) % 3;
+    else if (press & 0x04) row = (row + 1) % 3;
+    else if (gear && (press & 0x03)) col ^= 1;
+    if (row * 2 + col != was) {
+        slot_cursor((rd16(0x0F1D) + (gear ? 0 : cur * kEtcStep)) & 0x7FE, 0);
+        if (row < 2) { g_ram[0x0F04] = kGearAt[row][col].cur; slot_base(kGearAt[row][col].at, 0); }
+        else { g_ram[0x0F04] = (uint8_t)col; slot_base(kEtcAt, kEtcStep); }
+        slot_cursor(rd16(0x0F1D) + (row < 2 ? 0 : col * kEtcStep), 1);
+    }
+    if (row < 2) g_ram[0x0F06] = 0x7F;   /* the game's own left and right ($87:D25B) wait: they count from 0 to 1 */
 }
 
 /* ---------------------------------------------------------------- accessory effect lines */
