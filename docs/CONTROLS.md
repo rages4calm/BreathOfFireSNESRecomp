@@ -48,6 +48,10 @@ Select, a shoulder button or a trigger, then press the other). The Field Guide t
 | Load state (slot 1) | none |
 | Field Guide | none; L2 is free |
 
+**Quit with a controller:** set **Quit with controller** (in the Companion, or in the in-game settings) to
+**Hold Select+Start**. Holding both for one second then closes the game. It does not ask first, so save before
+you use it. It is off until you turn it on.
+
 In the Companion, close the game before you change them. Moving a shortcut also frees its old buttons.
 
 **Save state** and **Load state** work at once, without asking: saving replaces what is in slot 1, and loading drops

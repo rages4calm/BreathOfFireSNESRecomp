@@ -50,6 +50,7 @@
 #include "host_paths.h"
 #include "mod_operand.h"
 #include "runner_input.h"
+#include "snes_overlay_draw.h"   /* SNES_PAD_* */
 #include "snes_settings_menu.h"
 #include "snes/snes.h"
 #include "snes/ppu.h"
@@ -74,7 +75,10 @@ static const char *const kExpTexts[] = { "OFF", "WHOLE AMOUNT", "DEFINITIVE POOL
 static const char *const kRotateWords[] = { "off", "on", "lr" };
 static const char *const kRotateTexts[] = { "OFF", "ROTATE BUTTONS", "L AND R" };
 
-enum { kSharedExp, kUncap, kRotate, kNames, kOptions };
+static const char *const kQuitWords[] = { "off", "select_start" };
+static const char *const kQuitTexts[] = { "OFF", "HOLD SELECT+START" };
+
+enum { kSharedExp, kUncap, kRotate, kNames, kQuitPad, kOptions };
 static Option s_opt[kOptions] = {
     { "shared_exp.txt", "BOF_SHARED_EXP", "SHARED EXP",
       "Whole amount: every member, reserve too, gets all the battle EXP. Definitive pool: all end a battle with the party's top EXP plus the share. Saves stay compatible.",
@@ -86,6 +90,9 @@ static Option s_opt[kOptions] = {
       0, kRotateWords, kRotateTexts, 3 },
     { "de_names.txt", "BOF_DE_NAMES", "DEFINITIVE NAMES",
       "On: items, gear and enemies use Definitive Edition's names (Antdt -> Antidote, BronzSD -> [sword] Long, Slime -> Goo). Dialogue is unchanged.", 0, NULL, NULL, 0 },
+    { "quit_pad.txt", "BOF_QUIT_PAD", "QUIT WITH CONTROLLER",
+      "Hold Select and Start together for one second while playing to close the game. It does not ask first: progress since your last save is lost.",
+      0, kQuitWords, kQuitTexts, 2 },
 };
 
 /* ---- Shared EXP ----------------------------------------------------------------------------------------- */
@@ -481,6 +488,26 @@ void BofDefxRotateInputs(uint32_t human)
     if (pressed == 0x6000 || now == 0x6000) { s_rot_req = 0; s_rot_ttl = 0; return; }
     s_rot_req = (pressed & 0x2000) ? 1 : -1;
     s_rot_ttl = 4;
+}
+
+/* Quit with controller (issue 48): Select and Start and no other button (a thumb on the stick or d-pad does not matter)
+ * held for a second of real time (fast-forward
+ * runs more frames). The window's close event does the rest, so everything is saved as with any other way out. */
+void BofDefxQuitInputs(uint32_t human)
+{
+    static Uint64 since;
+    static int asked;
+    const int held = s_opt[kQuitPad].value == 1 && (SnesInputSeat(human, 0) & 0x0F0F) == (SNES_PAD_SELECT | SNES_PAD_START);
+    if (!held) { since = 0; asked = 0; return; }
+    const Uint64 now = SDL_GetTicks();
+    if (!since) since = now ? now : 1;
+    if (asked || now - since < 1000) return;
+    asked = 1;
+    fprintf(stderr, "[defx] Select+Start held: closing the game\n");
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_QUIT;
+    SDL_PushEvent(&e);
 }
 
 /* Rotate buttons: a request from BofDefxRotateInputs. L and R: newly pressed in the low pad byte ($0CA8 & $0CAA:

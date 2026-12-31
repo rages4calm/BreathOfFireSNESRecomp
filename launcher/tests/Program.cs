@@ -535,6 +535,7 @@ try
     values = snapshot.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
     values["play.shared_exp"] = OptionValue.From("pool");
     values["play.party_rotate"] = OptionValue.From("lr");
+    values["game.quit_pad"] = OptionValue.From("select_start");
     values["play.de_field"] = OptionValue.From("on");
     values["play.de_fusion"] = OptionValue.From("definitive");
     values["play.de_ngplus"] = OptionValue.From("on");
@@ -543,6 +544,7 @@ try
     values["play.de_art"] = OptionValue.From("on");
     adapter.ApplySettings(profile, values, snapshot.Revision);
     Check(File.ReadAllText(Path.Combine(game, "shared_exp.txt")).Trim() == "pool" && File.ReadAllText(Path.Combine(game, "party_rotate.txt")).Trim() == "lr", "pool and L and R written");
+    Check(File.ReadAllText(Path.Combine(game, "quit_pad.txt")).Trim() == "select_start", "quit with controller written");
     Check(File.ReadAllText(Path.Combine(game, "de_field.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_fusion.txt")).Trim() == "definitive" && File.ReadAllText(Path.Combine(game, "de_ngplus.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_balance.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_levels.txt")).Trim() == "on" && File.ReadAllText(Path.Combine(game, "de_art.txt")).Trim() == "on", "Definitive words written");
     snapshot = adapter.ReadSettings(profile);
     Check(snapshot.Values["play.shared_exp"].GetString() == "pool" && snapshot.Values["play.party_rotate"].GetString() == "lr" && snapshot.Values["play.de_field"].GetString() == "on"

@@ -219,6 +219,7 @@ static uint32_t BofTitleInputs(uint32_t human)
     human |= skipped;
     BofFieldGuideTitleInputs(human);
     BofDefxRotateInputs(human);
+    BofDefxQuitInputs(human);
     return test | skipped | BofMouseTitleInputs(human) | BofGbaUiTitleInputs(human);
 }
 

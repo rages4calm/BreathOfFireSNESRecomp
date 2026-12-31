@@ -31,6 +31,7 @@ uint32 BofDefxRotate(CpuState *cpu, uint32 pc24);
 uint32 BofDefxRewardDigits(CpuState *cpu, uint32 pc24);
 /* Title actions 2 and 3 (party rotate forward / back), once per frame from the host's title_inputs. */
 void BofDefxRotateInputs(uint32_t human);
+void BofDefxQuitInputs(uint32_t human);   /* once a frame, player 1's buttons */
 /* Title-action presses (bits $1000 << i) the host's poll leaves out: pad bindings while SourceP1 is the keyboard, keys
  * while it is the pad. Joined into the recorded input word by the title_inputs hook. */
 uint32_t BofDefxActionsHostSkips(void);
