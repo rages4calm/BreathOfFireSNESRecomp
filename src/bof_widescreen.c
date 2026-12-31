@@ -216,12 +216,17 @@ static uint16_t Chest(unsigned mx, unsigned my)
     return 8;
 }
 
-/* The chunk number at sheet pixel (x, y), as the builder indexes it. */
+/* The chunk number at sheet pixel (x, y), as the builder indexes it. One is not what belongs there: the burning
+ * Drogen of the opening has chunk $8F in its west, whose left half is a strip of another place's forest with a black
+ * gap under it. The original's camera stays right of it (x >= 520). Chunk $03 is the same part of the village in the
+ * other Drogens, with its west wall, which this village's BG2 has too (player's report, 2026-12-30). */
+enum { kBurningWest = 32 * 32 + 1 };   /* its cell of the sheet: row 32, column 1 */
 static uint8_t ChunkAt(unsigned x, unsigned y)
 {
     unsigned idx = ((y & 0xFF00) >> 3) + ((x >> 8) & 0x1F);
     if (WorldMap()) idx &= 0x3FF;
-    return g_ram[0x8000 + (idx & 0x1FFF)];
+    const uint8_t chunk = g_ram[0x8000 + (idx & 0x1FFF)];
+    return idx == kBurningWest && chunk == 0x8F && !(x & 0x80) ? 0x03 : chunk;
 }
 
 /* The BG entry the game's builder writes for sheet pixel (x, y) of the layer
